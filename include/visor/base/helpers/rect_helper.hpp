@@ -1,3 +1,8 @@
+/**
+ * @file rect_helper.hpp
+ * @brief Rectangle algebra: intersection, inset and bounding box.
+ */
+
 #pragma once
 
 #include "visor/base/concepts/arithmetic.hpp"
@@ -6,6 +11,10 @@
 #include <algorithm>
 
 namespace visor::base {
+/**
+ * @brief The overlap of two rectangles.
+ * @return The shared rectangle; empty when the operands do not overlap.
+ */
 template <Arithmetic T>
 [[nodiscard]] constexpr Rect<T> intersect(const Rect<T>& a, const Rect<T>& b) {
     const T left = std::max(a.pos.x, b.pos.x);
@@ -15,8 +24,12 @@ template <Arithmetic T>
     return {Point<T>{left, top}, Size<T>{std::max(T{}, right - left), std::max(T{}, bottom - top)}};
 }
 
-/// Shrinks each side by a nonnegative distance; exhausted dimensions stay
-/// zero. Negative distances are treated as zero rather than expanding.
+/**
+ * @brief Shrinks every side inward by the same distance.
+ * Shrinks each side by a nonnegative distance; exhausted dimensions stay
+ * zero. Negative distances are treated as zero rather than expanding.
+ * @return The inset rectangle, never larger than the input.
+ */
 template <Arithmetic T>
 [[nodiscard]] constexpr Rect<T> inset(Rect<T> area, T distance) noexcept {
     distance = std::max(T{}, distance);
@@ -33,10 +46,14 @@ template <Arithmetic T>
     };
 }
 
-/// The smallest rectangle covering both operands. An empty operand still
-/// participates by its corner point, so callers that merge real areas keep
-/// empty rectangles out of the merge; dirty-region collection does exactly
-/// that by refusing to record them.
+/**
+ * @brief The smallest axis-aligned rectangle covering both operands.
+ * The smallest rectangle covering both operands. An empty operand still
+ * participates by its corner point, so callers that merge real areas keep
+ * empty rectangles out of the merge; dirty-region collection does exactly
+ * that by refusing to record them.
+ * @return A rectangle containing both operands.
+ */
 template <Arithmetic T>
 [[nodiscard]] constexpr Rect<T> bounding_box(const Rect<T>& a, const Rect<T>& b) {
     const T left = std::min(a.pos.x, b.pos.x);

@@ -19,11 +19,13 @@ struct HostTable {
 包装有两个，与 submit_region、poll、now_ms 一样是住在表旁边的自由函数，头一个参数都是表（本章写法随宿主表分家同步过，成员写法是旧档的形状），咱们连着看：
 
 ```cpp
-/// Births one program through the host's wiring; -1 when the host wired
+/// @brief Births one program through the host's wiring; -1 when the host wired
 /// no spawn (the fake stance) or the birth failed.
+/// @return The child pid, or -1 when no spawn is wired or the birth failed.
 [[nodiscard]] int spawn_child(const HostTable& host, const SpawnRequest& request) noexcept;
 
-/// Whether the host can birth programs at all.
+/// @brief Whether the host can birth programs at all.
+/// @return True when the spawn slot holds a function.
 [[nodiscard]] bool can_spawn(const HostTable& host) noexcept;
 ```
 

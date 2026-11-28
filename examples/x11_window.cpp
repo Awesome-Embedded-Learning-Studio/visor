@@ -176,13 +176,15 @@ class Gallery final : public visor::ui::Widget {
     std::string_view status_ = "READY WHEN YOU ARE.";
 };
 
-/// Runs the gallery against a window that speaks one wire format, in a canvas
-/// of that same format. The scene is one tree either way: the format only
-/// decides what a pixel is, so the mono window and the color window draw the
-/// same controls. The canvas is the raster profile: pass a full-frame canvas
-/// and every rebuild submits one region, pass a strip canvas and the same
-/// run_dirty covers the screen in bands -- the desktop gets to watch the
-/// small-RAM shape live.
+/**
+ * Runs the gallery against a window that speaks one wire format, in a canvas
+ * of that same format. The scene is one tree either way: the format only
+ * decides what a pixel is, so the mono window and the color window draw the
+ * same controls. The canvas is the raster profile: pass a full-frame canvas
+ * and every rebuild submits one region, pass a strip canvas and the same
+ * run_dirty covers the screen in bands -- the desktop gets to watch the
+ * small-RAM shape live.
+ */
 template <typename Frame>
 int run_window(Gallery& panel, visor::host::PixelFormat format) {
     auto opened = visor::host::x11::X11WindowHost::open(nullptr, kScreen.w, kScreen.h, 2, format);

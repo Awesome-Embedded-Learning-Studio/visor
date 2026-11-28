@@ -29,9 +29,11 @@ constexpr std::array<visor::base::RectI, 5> kScene{
     },
 };
 
-/// The pure coordinate reference: no drawing involved, just containment checks.
-/// Clipped areas need no special casing, a point outside the canvas is outside
-/// every area by construction.
+/**
+ * The pure coordinate reference: no drawing involved, just containment checks.
+ * Clipped areas need no special casing, a point outside the canvas is outside
+ * every area by construction.
+ */
 constexpr bool expected_on(int x, int y) {
     const visor::base::PointI p{x, y};
     return std::ranges::any_of(kScene, [&](const auto& area) { return area.contains(p); });

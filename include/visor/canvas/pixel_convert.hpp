@@ -1,3 +1,8 @@
+/**
+ * @file pixel_convert.hpp
+ * @brief Exact word conversions between RGB565 and XRGB8888 pixels.
+ */
+
 #pragma once
 
 #include <cstdint>
@@ -13,6 +18,7 @@ namespace visor::canvas {
  * exact in the narrow direction, so widening and narrowing again returns the
  * original pixel for every one of the 65536 values -- the round trip the
  * judgments assert.
+ * @return The widened pixel, alpha byte forced opaque.
  */
 // Both directions are word arithmetic on unsigned channels; the shift counts are
 // plain ints, which the signed-bitwise check reads as signed operands.
@@ -33,6 +39,7 @@ namespace visor::canvas {
  * The alpha byte is ignored, the same reading Xrgb8888Traits::from_ink makes.
  * A Wayland server receiving a 32-bit client buffer needs this: the client
  * spoke 8888, the panel or the compositor's own surface speaks 565.
+ * @return The narrowed pixel: top bits kept, alpha dropped.
  */
 [[nodiscard]] constexpr std::uint16_t xrgb8888_to_rgb565(std::uint32_t pixel) noexcept {
     const std::uint32_t red = (pixel >> 16) & 0xffU;

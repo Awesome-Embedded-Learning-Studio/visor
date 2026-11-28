@@ -1,3 +1,9 @@
+/**
+ * @file x11_window_host.hpp
+ * @brief The X11 window host: the first real host, an X window carrying the
+ * host table's entries.
+ */
+
 #pragma once
 
 #include "visor/bindings/display.hpp"
@@ -37,7 +43,7 @@ class X11WindowHost {
   public:
     /**
      * @brief Connects a display and creates the window. display_name follows
-     *        XOpenDisplay: nullptr reads the environment's DISPLAY.
+     * XOpenDisplay: nullptr reads the environment's DISPLAY.
      *
      * scale blows the picture up at the last step: each canvas pixel lands
      * as a scale-by-scale block on the server, so an OLED-sized canvas is
@@ -48,54 +54,106 @@ class X11WindowHost {
      * final expand. A scale below 1 returns the empty optional, same line
      * as a missing display.
      */
-    /// format is the wire format the window accepts; a region in any other
-    /// format is refused and counted, the offscreen host's own line.
+    /**
+     * format is the wire format the window accepts; a region in any other
+     * format is refused and counted, the offscreen host's own line.
+     *
+     * @return The connected host, or empty when the display is missing or
+     * the scale is below 1.
+     */
     [[nodiscard]] static std::optional<X11WindowHost>
     open(const char* display_name, int width, int height, int scale = 1,
          PixelFormat format = PixelFormat::Mono1) noexcept;
 
+    /** @brief Releases the window, the graphics context and the connection. */
     ~X11WindowHost();
+
+    /** @brief Takes over another host's window and connection. */
     X11WindowHost(X11WindowHost&& other) noexcept;
+
+    /**
+     * @brief Takes over another host's window and connection, releasing
+     * this one's first.
+     * @return This host, after the takeover.
+     */
     X11WindowHost& operator=(X11WindowHost&& other) noexcept;
+
+    /** @brief Copying is deleted: the host owns a live connection. */
     X11WindowHost(const X11WindowHost&) = delete;
+
+    /** @brief Copy assignment is deleted: the host owns a live connection. */
     X11WindowHost& operator=(const X11WindowHost&) = delete;
 
-    /// The table a canvas submits to; handing this to the core is all a host is.
+    /**
+     * @brief The table a canvas submits to; handing this to the core is all a host is.
+     * @return The host table, with this object as its context.
+     */
     [[nodiscard]] HostTable table() noexcept;
 
-    /// The window manager's close word arrived: the loop's cue to leave.
+    /**
+     * @brief Whether the window manager's close word arrived.
+     * The window manager's close word arrived: the loop's cue to leave.
+     * @return True once the close word arrived; false until then.
+     */
     [[nodiscard]] bool close_requested() const noexcept;
 
-    /// Successful region submissions, full frames included.
+    /**
+     * @brief Successful region submissions, full frames included.
+     * @return The count of accepted regions since open().
+     */
     [[nodiscard]] int flush_count() const noexcept;
 
-    /// Refused submissions: wrong format, null pixels, an empty region, or a
-    /// rectangle leaving the window. Same refusal line as the offscreen host.
+    /**
+     * @brief Refused submissions since open().
+     * Refused submissions: wrong format, null pixels, an empty region, or a
+     * rectangle leaving the window. Same refusal line as the offscreen host.
+     * @return The count of refused regions.
+     */
     [[nodiscard]] int rejected_count() const noexcept;
 
-    /// Rectangles sitting in the submission plan, waiting for the poll that
-    /// drains them. A judgment's probe for the batching: five strips in, one
-    /// merged rectangle pending.
+    /**
+     * @brief Rectangles waiting in the submission plan.
+     * Rectangles sitting in the submission plan, waiting for the poll that
+     * drains them. A judgment's probe for the batching: five strips in, one
+     * merged rectangle pending.
+     * @return The count of planned, undrained rectangles.
+     */
     [[nodiscard]] int pending_submissions() const noexcept;
 
-    /// The host's own health: ok until the server answers with an error or
-    /// the link dies. A dead link is caught by the next poll's socket peek,
-    /// before Xlib is touched, so the caller learns of it instead of the
-    /// process exiting through Xlib's IO handling.
+    /**
+     * @brief The host's own health: ok until the server answers with an error or
+     * the link dies. A dead link is caught by the next poll's socket peek,
+     * before Xlib is touched, so the caller learns of it instead of the
+     * process exiting through Xlib's IO handling.
+     * @return Ok until the server errs or the link dies, then the matching
+     * worse status.
+     */
     [[nodiscard]] HostStatus status() const noexcept;
 
-    /// The last X protocol error code the server answered with, 0 before any.
+    /**
+     * @brief The last X protocol error code the server answered with, 0 before any.
+     * @return The error code of the last protocol error; 0 before any.
+     */
     [[nodiscard]] std::uint32_t last_error() const noexcept;
 
-    /// X protocol errors recorded since open(); the ledger a judgment probes.
+    /**
+     * @brief X protocol errors recorded since open(); the ledger a judgment probes.
+     * @return The count of recorded protocol errors.
+     */
     [[nodiscard]] int error_count() const noexcept;
 
-    /// The X window id, for judgments and tools that read the screen back.
+    /**
+     * @brief The X window id, for judgments and tools that read the screen back.
+     * @return The window the server knows this host by.
+     */
     [[nodiscard]] Window window() const noexcept;
 
-    /// The display connection, for judgments that put words into this host's
-    /// own queue (XPutBackEvent): this Xorg swallows XSendEvent even to the
-    /// sender, so the in-process seam is the honest one.
+    /**
+     * @brief The display connection, for judgments that put words into this host's
+     * own queue (XPutBackEvent): this Xorg swallows XSendEvent even to the
+     * sender, so the in-process seam is the honest one.
+     * @return The live display connection.
+     */
     [[nodiscard]] Display* display() const noexcept;
 
   private:
@@ -113,20 +171,26 @@ class X11WindowHost {
                                                   std::size_t x) const noexcept;
     void release() noexcept;
 
-    /// Points the process-wide error handler at this host: Xlib delivers a
-    /// protocol error asynchronously, and the handler must know whose window
-    /// it is. Every touch of Xlib arms first.
+    /**
+     * Points the process-wide error handler at this host: Xlib delivers a
+     * protocol error asynchronously, and the handler must know whose window
+     * it is. Every touch of Xlib arms first.
+     */
     void arm() const noexcept;
 
-    /// The connection still answers: one non-blocking socket peek, no Xlib
-    /// call. False means the server closed its end.
+    /**
+     * The connection still answers: one non-blocking socket peek, no Xlib
+     * call. False means the server closed its end.
+     */
     [[nodiscard]] bool connection_alive() noexcept;
 
     void note_error(std::uint32_t code) noexcept;
     void note_disconnected() noexcept;
 
-    /// Xlib's process-wide error handler. Instead of Xlib's default treatment
-    /// (print and exit), the word lands in the armed host's ledger.
+    /**
+     * Xlib's process-wide error handler. Instead of Xlib's default treatment
+     * (print and exit), the word lands in the armed host's ledger.
+     */
     static int on_x_error(Display* display, XErrorEvent* error) noexcept;
     static inline X11WindowHost* s_target = nullptr;
 

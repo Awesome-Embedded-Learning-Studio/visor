@@ -36,11 +36,13 @@ constexpr int kHeight = 64;
 constexpr std::uint32_t kLitWord = 0xffff'ffff;
 constexpr std::uint32_t kDarkWord = 0xff00'0000;
 
-/// Starts a private headless weston on a private socket unless one already
-/// answers, and stops only what it started. A compositor that was already up
-/// is somebody else's. The headless backend paints no screen, so its windows
-/// are judged from the words the host itself wrote and the callbacks the
-/// compositor itself sends -- Wayland offers no readback from the far side.
+/**
+ * Starts a private headless weston on a private socket unless one already
+ * answers, and stops only what it started. A compositor that was already up
+ * is somebody else's. The headless backend paints no screen, so its windows
+ * are judged from the words the host itself wrote and the callbacks the
+ * compositor itself sends -- Wayland offers no readback from the far side.
+ */
 class HeadlessWeston {
   public:
     explicit HeadlessWeston(const char* socket) {
@@ -82,11 +84,13 @@ class HeadlessWeston {
     HeadlessWeston(const HeadlessWeston&) = delete;
     HeadlessWeston& operator=(const HeadlessWeston&) = delete;
 
-    /// Whether the socket answers.
+    /** Whether the socket answers. */
     [[nodiscard]] bool up() const noexcept { return up_; }
 
-    /// Stops the compositor this object started; a session it did not start
-    /// is somebody else's and stays. The hangup judgment's cue.
+    /**
+     * Stops the compositor this object started; a session it did not start
+     * is somebody else's and stays. The hangup judgment's cue.
+     */
     void stop() {
         up_ = false;
         if (spawned_ > 0) {
@@ -98,7 +102,7 @@ class HeadlessWeston {
     }
 
   private:
-    /// One connect attempt, closed at once: a probe, not a session.
+    /** One connect attempt, closed at once: a probe, not a session. */
     [[nodiscard]] bool probe(const char* socket) noexcept {
         wl_display* display = wl_display_connect(socket);
         if (display == nullptr) {
@@ -113,11 +117,13 @@ class HeadlessWeston {
     ::pid_t spawned_ = -1;
 };
 
-/// The host's promise read back from its own window buffer: every canvas bit
-/// lands as the lit word or the dark word, nothing in between, each canvas
-/// pixel a scale-by-scale block. This is the client-side twin of the X11
-/// readback judgment -- there the words come off the server with XGetImage,
-/// here they come off the shared-memory frame the host filled itself.
+/**
+ * The host's promise read back from its own window buffer: every canvas bit
+ * lands as the lit word or the dark word, nothing in between, each canvas
+ * pixel a scale-by-scale block. This is the client-side twin of the X11
+ * readback judgment -- there the words come off the server with XGetImage,
+ * here they come off the shared-memory frame the host filled itself.
+ */
 template <typename CanvasT>
 void compare_window(const visor::host::wayland::WaylandWindowHost& host, const CanvasT& canvas,
                     int scale = 1) {
@@ -137,8 +143,10 @@ void compare_window(const visor::host::wayland::WaylandWindowHost& host, const C
     }
 }
 
-/// The compositor's own word that it consumed a frame: a frame callback
-/// arrives only after the committed buffer has been drawn.
+/**
+ * The compositor's own word that it consumed a frame: a frame callback
+ * arrives only after the committed buffer has been drawn.
+ */
 struct FrameWatch {
     bool done = false;
 };

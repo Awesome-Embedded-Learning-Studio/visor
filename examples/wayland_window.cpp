@@ -28,7 +28,7 @@ using visor::base::SizeI;
 constexpr SizeI kScreen{.w = 128, .h = 64};
 using Frame = visor::canvas::Canvas<kScreen>;
 
-/// The checker: a lit border, then eight-pixel squares alternating.
+/** The checker: a lit border, then eight-pixel squares alternating. */
 void paint(Frame& frame) {
     frame.set_clear(false);
     const visor::draw::Pen on{frame, true};
@@ -86,6 +86,6 @@ int main() {
             return 0;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
-        (void)frame; // repainting on demand is the desktop's layer, not this lane
+        // Repainting on demand is the desktop's layer, not this lane's.
     }
 }

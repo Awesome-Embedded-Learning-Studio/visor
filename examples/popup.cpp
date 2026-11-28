@@ -44,7 +44,7 @@ constexpr RectI kScreenBounds{.pos = {0, 0}, .size = kScreen};
 constexpr RectI kPanelBounds{.pos = {40, 40}, .size = {.w = 300, .h = 160}};
 constexpr RectI kDropdownBounds{.pos = {60, 170}, .size = {.w = 180, .h = 23}};
 
-/// A window-like card: an outline and two lines of text, no input of its own.
+/** A window-like card: an outline and two lines of text, no input of its own. */
 class Panel final : public visor::ui::Widget {
   public:
     using Widget::Widget;
@@ -80,8 +80,10 @@ class PopupDemo final : public visor::ui::Widget {
         return true;
     }
 
-    /// Headless judgment: open, dismiss outside, pick by keyboard, pick by
-    /// pointer, and the dropdown's own bounds stay the closed row throughout.
+    /**
+     * Headless judgment: open, dismiss outside, pick by keyboard, pick by
+     * pointer, and the dropdown's own bounds stay the closed row throughout.
+     */
     [[nodiscard]] bool self_test() noexcept {
         const RectI closed = dropdown_.bounds();
         dropdown_.set_open(true);

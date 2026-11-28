@@ -103,7 +103,7 @@ constexpr Theme kPaper{
     .corner_radius = {.top_left = 3, .top_right = 3, .bottom_right = 3, .bottom_left = 3},
 };
 
-/// The sine table's unit: one unit of sine is 1/4096 of a full swing.
+/** The sine table's unit: one unit of sine is 1/4096 of a full swing. */
 constexpr int kSineScale = 4096;
 
 // Bhaskara I's sine approximation in fixed point, the same integer-only
@@ -180,7 +180,7 @@ void plot_segment(const Painter& painter, PointI from, PointI to, ColorRole ink)
 
 /**
  * @brief The animated plot: a 304x180 window that owns the phase and the
- *        mode-specific shape, and nothing else.
+ * mode-specific shape, and nothing else.
  *
  * The replay contract splits the work cleanly: on_draw reads phase, settings
  * and the spectrum's held peaks and paints; tick() is the only writer, run by
@@ -200,8 +200,10 @@ class Scope final : public Widget {
     void set_glow(int value) noexcept;
     void set_running(bool on) noexcept;
 
-    /// Advances the animation by dt_ms. A held scope writes nothing and owes
-    /// no pixels; the released one owes its whole plot, and only its plot.
+    /**
+     * Advances the animation by dt_ms. A held scope writes nothing and owes
+     * no pixels; the released one owes its whole plot, and only its plot.
+     */
     void tick(std::uint64_t dt_ms) noexcept;
 
   protected:

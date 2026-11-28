@@ -1,3 +1,9 @@
+/**
+ * @file text.hpp
+ * @brief Text painting as bitmap blits over the Painter seam, plain and
+ * clipped, in theme roles and raw inks.
+ */
+
 #pragma once
 
 #include <string_view>
@@ -23,23 +29,25 @@ namespace visor::ui {
  *
  * @param[in] at    Top-left corner of the text's line grid.
  * @param[in] scale Integer block scale, explicit for the same reason
- *                  draw_bitmap's is: the seam keeps no defaults.
+ * draw_bitmap's is: the seam keeps no defaults.
  */
 void draw_text(const Painter& painter, base::PointI at, const draw::MonoFont& font,
                std::string_view utf8, canvas::ColorRole role, int scale) noexcept;
 
-/// The raw-ink twin: same walk, same layout, the glyphs paint in a color
-/// straight from data instead of a theme slot. A terminal's SGR palette is
-/// the caller this lane exists for.
+/**
+ * @brief The raw-ink twin: same walk, same layout, the glyphs paint in a color
+ * straight from data instead of a theme slot. A terminal's SGR palette is
+ * the caller this lane exists for.
+ */
 void draw_text(const Painter& painter, base::PointI at, const draw::MonoFont& font,
                std::string_view utf8, canvas::Ink ink, int scale) noexcept;
 
-/// Clips glyph ink to a control's content rectangle, including overhangs.
+/** @brief Clips glyph ink to a control's content rectangle, including overhangs. */
 void draw_text_clipped(const Painter& painter, base::RectI clip, base::PointI at,
                        const draw::MonoFont& font, std::string_view utf8, canvas::ColorRole role,
                        int scale) noexcept;
 
-/// The clipped walk's raw-ink twin.
+/** @brief The clipped walk's raw-ink twin. */
 void draw_text_clipped(const Painter& painter, base::RectI clip, base::PointI at,
                        const draw::MonoFont& font, std::string_view utf8, canvas::Ink ink,
                        int scale) noexcept;

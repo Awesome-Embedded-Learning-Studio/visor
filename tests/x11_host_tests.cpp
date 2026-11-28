@@ -34,8 +34,10 @@ namespace {
 constexpr int kWidth = 128;
 constexpr int kHeight = 64;
 
-/// Starts a private Xvfb on :99 unless one already answers, and stops only
-/// what it started. A display that was already up is somebody else's.
+/**
+ * Starts a private Xvfb on :99 unless one already answers, and stops only
+ * what it started. A display that was already up is somebody else's.
+ */
 class VirtualDisplay {
   public:
     explicit VirtualDisplay(const char* name) {
@@ -80,11 +82,13 @@ class VirtualDisplay {
     ::pid_t spawned_ = -1;
 };
 
-/// The host's promise read back from the server: every canvas bit lands as
-/// the visual's own lit word or the dark word, nothing in between. scale is
-/// the host's zoom: each canvas pixel must appear as a scale-by-scale block,
-/// so every window pixel compares against the canvas pixel it comes from.
-/// Fails loudly on an exotic depth instead of miscomparing.
+/**
+ * The host's promise read back from the server: every canvas bit lands as
+ * the visual's own lit word or the dark word, nothing in between. scale is
+ * the host's zoom: each canvas pixel must appear as a scale-by-scale block,
+ * so every window pixel compares against the canvas pixel it comes from.
+ * Fails loudly on an exotic depth instead of miscomparing.
+ */
 template <typename CanvasT>
 void compare_readback(Display* display, Window window, const CanvasT& canvas, int scale = 1) {
     XImage* shot = XGetImage(display, window, 0, 0, CanvasT::kWidth * scale,
@@ -108,9 +112,11 @@ void compare_readback(Display* display, Window window, const CanvasT& canvas, in
     XDestroyImage(shot);
 }
 
-/// Puts one word into the host's own queue. The honest seam on this Xorg:
-/// it swallows XSendEvent even addressed back to the sender, so the
-/// judgments hand the word over in-process instead.
+/**
+ * Puts one word into the host's own queue. The honest seam on this Xorg:
+ * it swallows XSendEvent even addressed back to the sender, so the
+ * judgments hand the word over in-process instead.
+ */
 void put_back_word(Display* host_display, const XEvent& word) {
     XEvent copy = word;
     // XLookupString walks the key event's own display field for the keymap;

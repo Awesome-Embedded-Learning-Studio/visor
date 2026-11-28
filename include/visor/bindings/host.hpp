@@ -1,3 +1,8 @@
+/**
+ * @file host.hpp
+ * @brief The host table: the core's only window to the outside world.
+ */
+
 #pragma once
 
 #include "visor/base/geometry/point.hpp"
@@ -34,23 +39,23 @@ enum class HostStatus : std::uint8_t {
 
 /**
  * @brief The one boundary between the core and the world: hosts fill it in, the
- *        core only ever calls through it. Ch2 carries three callbacks: the
- *        display flush, the event poll, and the millisecond clock, plus the
- *        display surface description. Stage 4 joined a fourth: the spawn
- *        slot, birthing programs with the host's own wiring.
+ * core only ever calls through it. Ch2 carries three callbacks: the
+ * display flush, the event poll, and the millisecond clock, plus the
+ * display surface description. Stage 4 joined a fourth: the spawn
+ * slot, birthing programs with the host's own wiring.
  *
- *        The table is a plain record and nothing else. The consuming
- *        vocabulary -- the null-checked wrappers below -- lives in the free
- *        functions beside it, so the data a host fills and the policy the
- *        core reads stay two separate things.
+ * The table is a plain record and nothing else. The consuming
+ * vocabulary -- the null-checked wrappers below -- lives in the free
+ * functions beside it, so the data a host fills and the policy the
+ * core reads stay two separate things.
  * @note  poll_event returns false when no event waits, never blocking; what a
- *        full queue drops is the host's decision, not the core's.
- *        clock_ms returns milliseconds since a host-chosen epoch. The value
- *        may wrap, so durations are computed by unsigned subtraction
- *        (now - then), never by comparing absolute values.
- *        spawn returns the child pid, or -1 when the host cannot birth --
- *        an unwired slot is the fake stance, a failed birth cleans up after
- *        itself. The slot only births, it never reaps.
+ * full queue drops is the host's decision, not the core's.
+ * clock_ms returns milliseconds since a host-chosen epoch. The value
+ * may wrap, so durations are computed by unsigned subtraction
+ * (now - then), never by comparing absolute values.
+ * spawn returns the child pid, or -1 when the host cannot birth --
+ * an unwired slot is the fake stance, a failed birth cleans up after
+ * itself. The slot only births, it never reaps.
  */
 struct HostTable {
     void (*flush)(void* context, const FlushRegion& region) noexcept = nullptr;
@@ -65,14 +70,24 @@ static_assert(std::is_trivially_copyable_v<HostTable>,
               "HostTable is a plain record: slots plus context plus info, "
               "with the behavior living in the free functions beside it");
 
-/// Submits one region; false when the host wired no flush. The format
-/// defaults to Mono1, which is what every caller before the color chapter
-/// speaks; a color canvas names its own through kWireFormat.
+/**
+ * @brief Submits one region through the host's flush slot.
+ * Submits one region; false when the host wired no flush. The format
+ * defaults to Mono1, which is what every caller before the color chapter
+ * speaks; a color canvas names its own through kWireFormat.
+ * @return True when the host accepted the region; false when no flush is
+ * wired or the submission was refused.
+ */
 [[nodiscard]] bool submit_region(const HostTable& host, base::RectI rect,
                                  const std::uint8_t* pixels, std::size_t stride_bytes,
                                  PixelFormat format = PixelFormat::Mono1) noexcept;
 
-/// Hands a whole canvas to the host; same null stance as submit_region.
+/**
+ * @brief Hands a whole canvas to the host as one full-frame region.
+ * Hands a whole canvas to the host; same null stance as submit_region.
+ * @return True when the host accepted the frame; false when no flush is
+ * wired or the submission was refused.
+ */
 template <typename CanvasT>
 [[nodiscard]] bool submit_frame(const HostTable& host, const CanvasT& canvas) noexcept {
     const base::RectI full{
@@ -87,20 +102,37 @@ template <typename CanvasT>
                          kWireFormat<typename CanvasT::Traits>);
 }
 
-/// Polls one event; false when the host wired no poll or the queue is empty.
+/**
+ * @brief Polls one event; false when the host wired no poll or the queue is empty.
+ * @return True when out holds an event; false when no poll is wired or the
+ * queue is empty.
+ */
 [[nodiscard]] bool poll(const HostTable& host, Event& out) noexcept;
 
-/// Reads the host clock; a missing clock reads as zero.
+/**
+ * @brief Reads the host clock; a missing clock reads as zero.
+ * @return Milliseconds since the host-chosen epoch; zero when no clock is
+ * wired.
+ */
 [[nodiscard]] std::uint64_t now_ms(const HostTable& host) noexcept;
 
-/// Whether the host wired a clock.
+/**
+ * @brief Whether the host wired a clock.
+ * @return True when the clock slot holds a function.
+ */
 [[nodiscard]] bool has_clock(const HostTable& host) noexcept;
 
-/// Births one program through the host's wiring; -1 when the host wired
-/// no spawn (the fake stance) or the birth failed.
+/**
+ * @brief Births one program through the host's wiring; -1 when the host wired
+ * no spawn (the fake stance) or the birth failed.
+ * @return The child pid, or -1 when no spawn is wired or the birth failed.
+ */
 [[nodiscard]] int spawn_child(const HostTable& host, const SpawnRequest& request) noexcept;
 
-/// Whether the host can birth programs at all.
+/**
+ * @brief Whether the host can birth programs at all.
+ * @return True when the spawn slot holds a function.
+ */
 [[nodiscard]] bool can_spawn(const HostTable& host) noexcept;
 
 } // namespace visor::host

@@ -1,7 +1,7 @@
 /**
  * @file    ring_queue.hpp
  * @brief   A bounded FIFO ring: one slot stays empty so full and empty stay
- *          distinguishable, and a full queue refuses the newcomer.
+ * distinguishable, and a full queue refuses the newcomer.
  *
  * Ported from Cinux base/include/cinux/container/ring_queue.hpp (2026-10-11):
  * namespace, naming and noexcept follow visor rules. The concurrency stance
@@ -35,7 +35,7 @@ namespace visor::base::container {
  *
  * @tparam  Element    What travels through the queue.
  * @tparam  kCapacity  Total slot count; one stays empty so full and empty
- *                     never share a layout.
+ * never share a layout.
  * @since   0.1.0
  * @ingroup base_containers
  */
@@ -53,7 +53,7 @@ class RingQueue {
      * @brief     Offers one element to the queue.
      * @param[in] value Element to store.
      * @return    True when stored; false when the queue was full and the
-     *            element was dropped.
+     * element was dropped.
      */
     [[nodiscard]] bool push(Element value) noexcept {
         const std::size_t next = advance(head_);
@@ -79,13 +79,16 @@ class RingQueue {
         return true;
     }
 
-    /// @brief How many elements wait.
+    /**
+     * @brief How many elements wait.
+     * @return The number of stored elements, at most kCapacity - 1.
+     */
     [[nodiscard]] constexpr std::size_t count() const noexcept {
         return (head_ + kCapacity - tail_) % kCapacity;
     }
 
   private:
-    /// @brief Steps one slot forward, wrapping at the end of the array.
+    /** @brief Steps one slot forward, wrapping at the end of the array. */
     static constexpr std::size_t advance(std::size_t slot) noexcept {
         return (slot + 1U) % kCapacity;
     }

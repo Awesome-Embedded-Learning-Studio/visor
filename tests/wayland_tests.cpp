@@ -31,7 +31,7 @@ using visor::host::wayland::translate_wheel;
 constexpr Modifiers kPlain{};
 constexpr Modifiers kFull{.shift = true, .ctrl = true, .alt = true, .super = true};
 
-/// Reads the word as one key press of the given code, or reports a miss.
+/** Reads the word as one key press of the given code, or reports a miss. */
 std::uint32_t key_code(const std::optional<Event>& word) {
     if (!word.has_value() || !std::holds_alternative<KeyDown>(*word)) {
         return 0xffff'ffff;

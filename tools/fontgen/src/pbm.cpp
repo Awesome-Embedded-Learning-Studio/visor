@@ -26,9 +26,11 @@ bool is_pbm_space(std::uint8_t c) noexcept {
     return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == 0x0b || c == 0x0c;
 }
 
-/// Byte cursor with the two parses a PBM header needs: skip whitespace and
-/// comments, then take a token. Every step reports a cursor offset in its
-/// error wording so a broken file can be located by eye.
+/**
+ * Byte cursor with the two parses a PBM header needs: skip whitespace and
+ * comments, then take a token. Every step reports a cursor offset in its
+ * error wording so a broken file can be located by eye.
+ */
 class Cursor {
   public:
     explicit Cursor(std::span<const std::uint8_t> bytes) noexcept : bytes_{bytes} {}
@@ -74,8 +76,10 @@ class Cursor {
     std::size_t pos_ = 0;
 };
 
-/// Parses one decimal header number. from_chars, not strto*: it takes no
-/// locale, throws nothing, and reports overflow as an error code.
+/**
+ * Parses one decimal header number. from_chars, not strto*: it takes no
+ * locale, throws nothing, and reports overflow as an error code.
+ */
 [[nodiscard]] std::expected<std::size_t, PbmError> parse_side(std::string_view token,
                                                               std::string_view what) {
     std::size_t value = 0;
@@ -92,12 +96,14 @@ class Cursor {
     return value;
 }
 
-/// Masks the padding bits of every row to zero. The valid pixels of a
-/// not-byte-aligned row sit in the top (width % 8) bits of the last byte, so
-/// the tail below them is cleared. Bit arithmetic is spelled out here instead
-/// of riding visor::base's masks on purpose: this tool is built and accepted
-/// as a project independent of the GUI core, and that boundary is worth more
-/// than sharing five lines of shifts.
+/**
+ * Masks the padding bits of every row to zero. The valid pixels of a
+ * not-byte-aligned row sit in the top (width % 8) bits of the last byte, so
+ * the tail below them is cleared. Bit arithmetic is spelled out here instead
+ * of riding visor::base's masks on purpose: this tool is built and accepted
+ * as a project independent of the GUI core, and that boundary is worth more
+ * than sharing five lines of shifts.
+ */
 void clean_padding_bits(MonoImage& image) {
     const std::size_t tail_bits = image.width % 8;
     if (tail_bits == 0 || image.stride() == 0) {

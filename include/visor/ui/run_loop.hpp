@@ -1,3 +1,9 @@
+/**
+ * @file run_loop.hpp
+ * @brief The frame drivers: scene-window rendering, strip and dirty rebuilds,
+ * and the one-round event loops built on them.
+ */
+
 #pragma once
 
 #include <variant>
@@ -18,7 +24,7 @@ namespace visor::ui {
 
 /**
  * @brief Draws the whole tree through one scene window into a buffer that
- *        stores exactly that window, then submits the window to the host.
+ * stores exactly that window, then submits the window to the host.
  *
  * The one render primitive everything else composes: a full frame is the
  * window that covers the canvas, a strip rebuild is the same tree replayed
@@ -28,8 +34,8 @@ namespace visor::ui {
  * under every window lands the same pixels every time. An empty table
  * submits nothing and kills nobody.
  *
- * @param window The scene rectangle this buffer stores; its top-left corner
- *        is buffer pixel (0, 0). May be smaller than the buffer (tail strip).
+ * @param[in] window The scene rectangle this buffer stores; its top-left corner
+ * is buffer pixel (0, 0). May be smaller than the buffer (tail strip).
  */
 template <typename CanvasT>
 void render_window(const Widget& root, CanvasT& buffer, base::RectI window,
@@ -44,9 +50,9 @@ void render_window(const Widget& root, CanvasT& buffer, base::RectI window,
 
 /**
  * @brief Rebuilds the whole screen one strip at a time. The compile-time strip
- *        canvas is the raster profile; the runtime screen size only decides
- *        how many strips run and how the tail one clips, which is the shape
- *        the buffer budget buys. Every strip replays the whole tree.
+ * canvas is the raster profile; the runtime screen size only decides
+ * how many strips run and how the tail one clips, which is the shape
+ * the buffer budget buys. Every strip replays the whole tree.
  */
 template <typename CanvasT>
 void render_strips(const Widget& root, CanvasT& strip, base::SizeI screen,
@@ -63,9 +69,9 @@ void render_strips(const Widget& root, CanvasT& strip, base::SizeI screen,
 
 /**
  * @brief Rebuilds only the strips the collector says owe work. A strip nobody
- *        pushed against keeps its old pixels on the host; the collapsed box of
- *        an overflowing list touches every strip it spans, so a degraded list
- *        costs extra rebuilds and never misses one.
+ * pushed against keeps its old pixels on the host; the collapsed box of
+ * an overflowing list touches every strip it spans, so a degraded list
+ * costs extra rebuilds and never misses one.
  */
 template <typename CanvasT>
 void render_strips(const Widget& root, CanvasT& strip, base::SizeI screen,
@@ -85,7 +91,7 @@ void render_strips(const Widget& root, CanvasT& strip, base::SizeI screen,
 
 /**
  * @brief One round of the spec's full pipeline: pump events, rebuild the owed
- *        strips, retire the debts.
+ * strips, retire the debts.
  *
  * The economy path beside run_once: a round whose events changed nothing owes
  * nothing and submits nothing, which is the whole point of the reports. The
@@ -103,10 +109,10 @@ void render_strips(const Widget& root, CanvasT& strip, base::SizeI screen,
  * their events are samples of position, not beats of time.
  *
  * @param[in] input The router carrying pointer press ownership; caller-owned
- *                  state beside the tree, the same stance as the collector.
+ * state beside the tree, the same stance as the collector.
  *
  * @return Events consumed this round, drained events included even when no
- *         widget wanted them.
+ * widget wanted them.
  */
 template <typename CanvasT>
 [[nodiscard]] int run_dirty(const host::HostTable& host, Widget& root, InputRouter& input,
@@ -129,7 +135,7 @@ template <typename CanvasT>
 
 /**
  * @brief One round of the spec's loop, full-frame simplification: pump every
- *        waiting event into the tree, repaint the whole frame, submit it.
+ * waiting event into the tree, repaint the whole frame, submit it.
  *
  * Full-frame repaint stays correct by construction; the strip and dirty paths
  * above are the same primitive wearing smaller windows, ready when a batch
@@ -141,7 +147,7 @@ template <typename CanvasT>
  * a frame wherever the loop runs.
  *
  * @return Events consumed this round, drained events included even when no
- *         widget wanted them.
+ * widget wanted them.
  */
 template <typename CanvasT>
 [[nodiscard]] int run_once(const host::HostTable& host, Widget& root, InputRouter& input,

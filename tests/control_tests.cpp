@@ -23,9 +23,11 @@
 
 namespace {
 
-/// A Painter double: records strokes instead of touching pixels. A sibling
-/// copy of widget_tests' -- test doubles stay per-file, the same stance the
-/// hand-written font assets take.
+/**
+ * A Painter double: records strokes instead of touching pixels. A sibling
+ * copy of widget_tests' -- test doubles stay per-file, the same stance the
+ * hand-written font assets take.
+ */
 class RecordingPainter final : public visor::ui::Painter {
   public:
     struct BitmapDrawn {

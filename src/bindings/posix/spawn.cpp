@@ -24,9 +24,11 @@ namespace {
 constexpr std::size_t kMaxArgWords = 64;
 constexpr std::size_t kMaxEnvWords = 256;
 
-/// Closes every descriptor above stdio except the gift targets, the
-/// whitelist stance. A closed fd never fails the birth: the program was
-/// promised nothing about those numbers.
+/**
+ * Closes every descriptor above stdio except the gift targets, the
+ * whitelist stance. A closed fd never fails the birth: the program was
+ * promised nothing about those numbers.
+ */
 void close_ungifted(std::span<const FdGift> gifts) noexcept {
     const long ceiling = ::sysconf(_SC_OPEN_MAX);
     for (int fd = 3; fd < static_cast<int>(ceiling); ++fd) {

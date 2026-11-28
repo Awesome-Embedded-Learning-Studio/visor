@@ -67,8 +67,10 @@ class NullPainter final : public visor::ui::Painter {
                  [[maybe_unused]] const visor::ui::CornerRadius& radius) const noexcept override {}
 };
 
-/// A content double: records what reached it and where it painted in the
-/// draw order.
+/**
+ * A content double: records what reached it and where it painted in the
+ * draw order.
+ */
 class Spy final : public Widget {
   public:
     Spy(RectI bounds, int tag, std::vector<int>& draw_order) noexcept

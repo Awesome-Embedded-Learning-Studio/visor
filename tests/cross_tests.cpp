@@ -12,11 +12,13 @@
 
 namespace {
 
-/// std::system's return value is a wait status, not an exit code. The
-/// tutorial's hosts are Linux/WSL, so the POSIX decoding is the contract,
-/// the fontgen CLI judgments' own helper. The command processor itself is
-/// the honest tool here: the judgment drives a compiler the way the X11
-/// judgments drive Xvfb.
+/**
+ * std::system's return value is a wait status, not an exit code. The
+ * tutorial's hosts are Linux/WSL, so the POSIX decoding is the contract,
+ * the fontgen CLI judgments' own helper. The command processor itself is
+ * the honest tool here: the judgment drives a compiler the way the X11
+ * judgments drive Xvfb.
+ */
 int run_command(const std::string& command) {
     // NOLINTNEXTLINE(bugprone-command-processor,cert-env33-c)
     const int status = std::system(command.c_str());

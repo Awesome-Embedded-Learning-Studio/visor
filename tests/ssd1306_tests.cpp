@@ -18,8 +18,10 @@ using visor::base::SizeI;
 using visor::host::FlushRegion;
 using visor::host::ssd1306::PageBuffer;
 
-/// Builds a FlushRegion over packed rows the way a canvas submit would:
-/// rect in screen coordinates, pixels at the top row, stride hop per row.
+/**
+ * Builds a FlushRegion over packed rows the way a canvas submit would:
+ * rect in screen coordinates, pixels at the top row, stride hop per row.
+ */
 FlushRegion region_of(RectI rect, const std::uint8_t* pixels, std::size_t stride) noexcept {
     return FlushRegion{
         .rect = rect,

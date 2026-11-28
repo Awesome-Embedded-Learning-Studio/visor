@@ -88,9 +88,11 @@ bool is_ascii_digit(char c) noexcept {
     return std::nullopt;
 }
 
-/// Bytes shown per output line. One image row of up to eight bytes stays a
-/// single readable line with its row comment; wider rows wrap at the same
-/// width so the shape stays regular.
+/**
+ * Bytes shown per output line. One image row of up to eight bytes stays a
+ * single readable line with its row comment; wider rows wrap at the same
+ * width so the shape stays regular.
+ */
 constexpr std::size_t kBytesPerLine = 8;
 
 constexpr std::array<char, 16> kHexDigits{'0', '1', '2', '3', '4', '5', '6', '7',
@@ -106,7 +108,7 @@ void append_hex_byte(std::string& out, std::uint8_t value) {
     out += ", ";
 }
 
-/// Lowercase hex, no padding: the codepoint literals in kGlyphs entries.
+/** Lowercase hex, no padding: the codepoint literals in kGlyphs entries. */
 void append_lower_hex(std::string& out, std::uint32_t value) {
     std::array<char, 8> digits{};
     int length = 0;
@@ -122,8 +124,10 @@ void append_lower_hex(std::string& out, std::uint32_t value) {
     }
 }
 
-/// Uppercase hex, zero-padded to at least min_digits: the U+ numbers in
-/// comments, four digits for the BMP and six past it.
+/**
+ * Uppercase hex, zero-padded to at least min_digits: the U+ numbers in
+ * comments, four digits for the BMP and six past it.
+ */
 void append_upper_hex(std::string& out, std::uint32_t value, std::size_t min_digits) {
     int needed = 1;
     for (std::uint32_t rest = value >> 4; rest != 0; rest >>= 4) {
@@ -135,9 +139,11 @@ void append_upper_hex(std::string& out, std::uint32_t value, std::size_t min_dig
     }
 }
 
-/// The quoted character rides the codepoint comment for printable ASCII --
-/// the range a strip font realistically covers -- with the two escapables
-/// escaped. Anything wider shows the U+ number alone.
+/**
+ * The quoted character rides the codepoint comment for printable ASCII --
+ * the range a strip font realistically covers -- with the two escapables
+ * escaped. Anything wider shows the U+ number alone.
+ */
 void append_char_hint(std::string& out, std::uint32_t codepoint) {
     if (codepoint < 0x20 || codepoint > 0x7e) {
         return;
@@ -150,7 +156,7 @@ void append_char_hint(std::string& out, std::uint32_t codepoint) {
     out += '\'';
 }
 
-/// "// U+0049 'I'": the glyph's name in a comment.
+/** "// U+0049 'I'": the glyph's name in a comment. */
 void append_glyph_tag(std::string& out, std::uint32_t codepoint) {
     out += "// U+";
     append_upper_hex(out, codepoint, 4);
@@ -175,7 +181,7 @@ void append_hex_bytes(std::string& out, const MonoImage& image) {
     }
 }
 
-/// The shared checks every font header runs before any text is built.
+/** The shared checks every font header runs before any text is built. */
 std::optional<EmitError> classify_font_header(std::string_view name,
                                               const std::vector<Glyph>& glyphs) noexcept {
     if (const auto name_error = classify_name(name)) {
@@ -192,11 +198,13 @@ std::optional<EmitError> classify_font_header(std::string_view name,
     return std::nullopt;
 }
 
-/// Everything from kLineHeight through the kGlyphs table. Identical for the
-/// strip and BDF modes because the metrics ride the Glyphs themselves: rows
-/// append to one kBits block (wrapping at the same eight bytes as an image
-/// header's, the glyph's name on each row's first chunk), and every table
-/// entry spells out its own advance and offsets.
+/**
+ * Everything from kLineHeight through the kGlyphs table. Identical for the
+ * strip and BDF modes because the metrics ride the Glyphs themselves: rows
+ * append to one kBits block (wrapping at the same eight bytes as an image
+ * header's, the glyph's name on each row's first chunk), and every table
+ * entry spells out its own advance and offsets.
+ */
 void append_font_body(std::string& out, std::size_t line_height, const std::vector<Glyph>& glyphs) {
     out += "inline constexpr std::size_t kLineHeight = ";
     out += std::to_string(line_height);
@@ -244,7 +252,7 @@ void append_font_body(std::string& out, std::size_t line_height, const std::vect
     out += "};\n";
 }
 
-/// The pragma, includes and namespace open every font header shares.
+/** The pragma, includes and namespace open every font header shares. */
 void append_font_open(std::string& out, std::string_view name) {
     out += "#pragma once\n\n#include <cstddef>\n#include <cstdint>\n\n#include"
            " \"visor/draw/mono_font.hpp\"\n\nnamespace visor::assets::";

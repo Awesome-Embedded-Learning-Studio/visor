@@ -42,12 +42,14 @@ constexpr int kScreen = 20;
 constexpr SizeI kScreenSize{.w = kScreen, .h = kScreen};
 const RectI kWholeScreen{.pos = PointI{0, 0}, .size = kScreenSize};
 
-/// The strip gate's standard cast: a lit full-screen ground, a dark hole
-/// crossing the strip 0/1 boundary, and two lit markers that start hidden.
-/// Every pixel gets painted by someone, so an unrebuilt strip shows up as a
-/// patch the comparison cannot miss. The markers carry Accent and Border so
-/// the color runs compare real distinct values at the seams; a mono run
-/// folds both to lit, exactly what the founding mono gate asserted.
+/**
+ * The strip gate's standard cast: a lit full-screen ground, a dark hole
+ * crossing the strip 0/1 boundary, and two lit markers that start hidden.
+ * Every pixel gets painted by someone, so an unrebuilt strip shows up as a
+ * patch the comparison cannot miss. The markers carry Accent and Border so
+ * the color runs compare real distinct values at the seams; a mono run
+ * folds both to lit, exactly what the founding mono gate asserted.
+ */
 class GateScene {
   public:
     explicit GateScene(const visor::ui::Theme* scheme) {
@@ -73,12 +75,14 @@ class GateScene {
     Rectangle head_dot{RectI{.pos = PointI{2, 2}, .size = SizeI{.w = 4, .h = 4}}};
 };
 
-/// Renders the tree twice over the same 20x20 screen, once as one integral
-/// window, once strip by strip into a separate host, then compares every
-/// received pixel through the host's own format (a widened word in color, a
-/// 0/1 in mono -- both exact, so a packing slip at a strip seam flips the
-/// comparison either way). Flush counts come back for the scenarios that pin
-/// them.
+/**
+ * Renders the tree twice over the same 20x20 screen, once as one integral
+ * window, once strip by strip into a separate host, then compares every
+ * received pixel through the host's own format (a widened word in color, a
+ * 0/1 in mono -- both exact, so a packing slip at a strip seam flips the
+ * comparison either way). Flush counts come back for the scenarios that pin
+ * them.
+ */
 template <typename Full, typename Strip>
 void compare_integral_vs_strips(Widget& root, int& integral_flushes, int& strip_flushes) {
     visor::host::OffscreenHost integral(kScreen, kScreen,
@@ -110,7 +114,7 @@ void compare_integral_vs_strips(Widget& root, int& integral_flushes, int& strip_
     strip_flushes = striped.flush_count();
 }
 
-/// Compares two same-format hosts' received frames pixel for pixel.
+/** Compares two same-format hosts' received frames pixel for pixel. */
 void compare_hosts(const visor::host::OffscreenHost& a, const visor::host::OffscreenHost& b,
                    int width, int height) {
     std::size_t mismatches = 0;
@@ -129,8 +133,8 @@ void compare_hosts(const visor::host::OffscreenHost& a, const visor::host::Offsc
 
 /**
  * @brief The strip gate in one format: the same tree and the same scenarios
- *        the founding mono gate ran, pixel-compared in this format's own
- *        words.
+ * the founding mono gate ran, pixel-compared in this format's own
+ * words.
  *
  * Mono1 is the founding run and keeps its meaning: an unlit patch where a
  * strip should have rebuilt. The color runs repeat every scenario with the
@@ -310,8 +314,8 @@ void run_strip_gate(const visor::ui::Theme& scheme) {
 
 /**
  * @brief The end-to-end pipeline in one color format: the same rounds and
- *        the same rhythm rule as the mono case below, each round's strip
- *        host compared against a fresh integral reference of the same tree.
+ * the same rhythm rule as the mono case below, each round's strip
+ * host compared against a fresh integral reference of the same tree.
  *
  * The mono run probes individual pixels with bools; in color the same probes
  * would hard-code control internals, so parity plus the state and flush

@@ -1,3 +1,9 @@
+/**
+ * @file knob.hpp
+ * @brief The rotary value control: a 270-degree face the pointer points at,
+ * integer-only drawing throughout.
+ */
+
 #pragma once
 
 #include <cstdint>
@@ -35,47 +41,80 @@ namespace visor::ui {
  */
 class Knob : public Widget {
   public:
-    /// @brief What a value change calls. context is the word handed to
-    ///        set_on_value, given back untouched.
+    /**
+     * @brief What a value change calls. context is the word handed to
+     * set_on_value, given back untouched.
+     */
     using ValueHandler = void (*)(Knob& self, void* context);
 
-    /// @param minimum The value at the lower-left end of the face.
-    /// @param maximum The value at the lower-right end; below minimum it
-    ///        collapses onto minimum, the one-point dial.
-    /// @param value The initial value, clamped into the range.
+    /**
+     * @param[in] minimum The value at the lower-left end of the face.
+     * @param[in] maximum The value at the lower-right end; below minimum it
+     * collapses onto minimum, the one-point dial.
+     * @param[in] value The initial value, clamped into the range.
+     */
     Knob(base::RectI bounds, int minimum, int maximum, int value) noexcept;
 
+    /**
+     * @brief The dial's current value.
+     * @return The value last set or stepped, always inside the range.
+     */
     [[nodiscard]] int value() const noexcept;
+    /**
+     * @brief The range's lower end.
+     * @return The minimum the value clamps to.
+     */
     [[nodiscard]] int minimum() const noexcept;
+    /**
+     * @brief The range's upper end.
+     * @return The maximum the value clamps to.
+     */
     [[nodiscard]] int maximum() const noexcept;
 
-    /// Sets the value, clamped into the range. A changed value reports the
-    /// bounds as owed repaint and calls the handler; an unchanged one is
-    /// silent, the quiet rewrite every state door here keeps.
+    /**
+     * @brief Sets the value, clamped into the range. A changed value reports the
+     * bounds as owed repaint and calls the handler; an unchanged one is
+     * silent, the quiet rewrite every state door here keeps.
+     */
     void set_value(int value) noexcept;
 
-    /// Wires the value feedback. A knob with no handler still turns and
-    /// paints; its changes fire into the quiet.
+    /**
+     * @brief Wires the value feedback. A knob with no handler still turns and
+     * paints; its changes fire into the quiet.
+     */
     void set_on_value(ValueHandler handler, void* context = nullptr) noexcept;
 
+    /**
+     * @brief A knob takes the keyboard: the arrows step the value.
+     * @return Always true.
+     */
     [[nodiscard]] bool focusable() const noexcept override { return true; }
 
+    /** @brief Grabs the dial and turns it to the pressed angle at once. */
     void on_pointer_down(base::PointI at, host::Modifiers modifiers) noexcept override;
+    /** @brief Turns the dial to the move's angle while the grab holds. */
     void on_pointer_move(base::PointI at) noexcept override;
+    /** @brief Lets go of the grab; the value stays where it last turned. */
     void on_pointer_up([[maybe_unused]] base::PointI at) noexcept override;
+    /** @brief Steps the value by one for the arrow keys. */
     void on_key_down(std::uint32_t code, host::Modifiers modifiers) noexcept override;
 
   protected:
+    /** @brief Paints the ring, ticks and pointer with integer geometry only. */
     void on_draw(const Painter& painter) const noexcept override;
 
   private:
-    /// The disc's center; a non-square box centers the face and leaves the
-    /// extra margin as ground.
+    /**
+     * The disc's center; a non-square box centers the face and leaves the
+     * extra margin as ground.
+     */
     [[nodiscard]] base::PointI center() const noexcept;
-    /// The disc's radius: half the shorter side.
+    /** The disc's radius: half the shorter side. */
     [[nodiscard]] int radius() const noexcept;
-    /// Turns the dial to the angle of at around the pivot; the exact center
-    /// has no direction and changes nothing.
+    /**
+     * Turns the dial to the angle of at around the pivot; the exact center
+     * has no direction and changes nothing.
+     */
     void update_value(base::PointI at) noexcept;
 
     bool dragging_ = false;

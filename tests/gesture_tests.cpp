@@ -18,8 +18,10 @@
 
 namespace {
 
-/// A control that records every move it receives: delivery is the whole
-/// question, the log is the whole answer.
+/**
+ * A control that records every move it receives: delivery is the whole
+ * question, the log is the whole answer.
+ */
 class MoveSpy final : public visor::ui::Widget {
   public:
     MoveSpy(visor::base::RectI bounds, std::vector<visor::base::PointI>& log) noexcept

@@ -24,7 +24,7 @@
 
 namespace {
 
-/// A Painter double: records strokes instead of touching pixels.
+/** A Painter double: records strokes instead of touching pixels. */
 class RecordingPainter final : public visor::ui::Painter {
   public:
     struct Fill {
@@ -99,7 +99,7 @@ class RecordingPainter final : public visor::ui::Painter {
     mutable std::vector<ImageDrawn> images_;
 };
 
-/// A minimal widget that records its draw order instead of painting.
+/** A minimal widget that records its draw order instead of painting. */
 class Tracer final : public visor::ui::Widget {
   public:
     Tracer(visor::base::RectI bounds, int tag, std::vector<int>& order) noexcept
@@ -115,7 +115,7 @@ class Tracer final : public visor::ui::Widget {
     std::vector<int>& order_;
 };
 
-/// Shared draw-order log; every Tracer appends its tag when painted.
+/** Shared draw-order log; every Tracer appends its tag when painted. */
 std::vector<int> widget_order;
 
 void run_z_order_cases() {

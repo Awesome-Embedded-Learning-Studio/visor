@@ -1,3 +1,9 @@
+/**
+ * @file frame_expand.hpp
+ * @brief The Cinux display wire: mono and RGB565 regions expanded into the
+ * panel's XRGB8888 framebuffer.
+ */
+
 #pragma once
 
 #include <cstddef>
@@ -9,10 +15,12 @@
 
 namespace visor::host::cinux {
 
-/// Ink colors in the panel's XRGB8888 shape (0xFF alpha, one byte per
-/// component). Mono's two states map to two caller-chosen words: a lit panel
-/// wants On as black, a dark panel the other way round -- the expansion
-/// carries no opinion, the adapter picks the pair.
+/**
+ * Ink colors in the panel's XRGB8888 shape (0xFF alpha, one byte per
+ * component). Mono's two states map to two caller-chosen words: a lit panel
+ * wants On as black, a dark panel the other way round -- the expansion
+ * carries no opinion, the adapter picks the pair.
+ */
 inline constexpr std::uint32_t kXrgbBlack = 0xff00'0000;
 inline constexpr std::uint32_t kXrgbWhite = 0xffff'ffff;
 

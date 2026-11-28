@@ -1,3 +1,9 @@
+/**
+ * @file input_router.hpp
+ * @brief Caller-owned input state beside the tree: press capture, the Tab
+ * focus scope, and the event dispatcher that feeds the widgets.
+ */
+
 #pragma once
 
 #include "visor/base/geometry/point.hpp"
@@ -56,20 +62,28 @@ namespace visor::ui {
  */
 class InputRouter {
   public:
-    /// The window two clicks may span and still count as a double click.
+    /** The window two clicks may span and still count as a double click. */
     static constexpr std::uint64_t kDoubleClickWindowMs = 500;
 
-    /// The per-axis slop allowed between the two release positions.
+    /** The per-axis slop allowed between the two release positions. */
     static constexpr int kDoubleClickSlopPx = 4;
 
-    /// The widget the current press landed on, null while no press is held
-    /// (including a press that hit nobody).
+    /**
+     * The widget the current press landed on, null while no press is held
+     * (including a press that hit nobody).
+     */
     [[nodiscard]] Widget* press_owner() const noexcept { return press_owner_; }
 
-    /// Names the subtree Tab traversal stays inside. Null restores the root
-    /// domain. The pointer is not owned and is never dereferenced unless it is
-    /// still a member of the dispatched tree.
+    /**
+     * @brief Names the subtree Tab traversal stays inside. Null restores the
+     * root domain. The pointer is not owned and is never dereferenced unless it is
+     * still a member of the dispatched tree.
+     */
     void set_focus_scope(Widget* scope) noexcept { focus_scope_ = scope; }
+    /**
+     * @brief The subtree Tab traversal is bounded to, null for the root domain.
+     * @return The focus scope pointer last set, exactly as stored.
+     */
     [[nodiscard]] Widget* focus_scope() const noexcept { return focus_scope_; }
 
   private:
@@ -96,8 +110,8 @@ class InputRouter {
 
 /**
  * @brief Delivers one event to the tree through the router. Declared here,
- *        defined in the source: the dispatcher knows every event word, the
- *        widgets know none of them.
+ * defined in the source: the dispatcher knows every event word, the
+ * widgets know none of them.
  *
  * Pointer presses set the router's ownership (hit testing picks the first
  * owner; a press that finds nobody owns nothing); moves go to the owner

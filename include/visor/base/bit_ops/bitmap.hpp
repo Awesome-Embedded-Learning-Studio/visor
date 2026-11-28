@@ -36,7 +36,7 @@ using WordMask = BitMask<std::uint64_t>;
 /**
  * @brief   A set of bits over caller-provided words.
  * @note    Capacity counts bits, not words; the tail word is masked so
- *          whole-capacity operations stay honest at the edge.
+ * whole-capacity operations stay honest at the edge.
  * @since   0.1.0
  * @ingroup base_bit_ops
  */
@@ -58,7 +58,7 @@ class Bitmap {
      * @brief   Binds storage and starts every bit clear.
      *
      * @param[in] words         Caller-owned word array, at least
-     *                          words_for(bit_capacity) entries.
+     * words_for(bit_capacity) entries.
      * @param[in] bit_capacity  Number of bits the bitmap governs.
      * @since   0.1.0
      * @ingroup base_bit_ops
@@ -88,7 +88,10 @@ class Bitmap {
         }
     }
 
-    /** @brief Reports whether one bit is set. */
+    /**
+     * @brief Reports whether one bit is set.
+     * @return True when the bit at index is set.
+     */
     [[nodiscard]] bool test(std::uint64_t index) const {
         return words_[index / 64].has(
             mask_bit<std::uint64_t>(static_cast<std::uint8_t>(index % 64)));
@@ -126,7 +129,7 @@ class Bitmap {
      * @brief   Sets every bit up to capacity.
      *
      * @note    The tail word is masked to capacity, so bits past the
-     *          end never pretend to exist.
+     * end never pretend to exist.
      * @since   0.1.0
      * @ingroup base_bit_ops
      */
@@ -157,17 +160,23 @@ class Bitmap {
         count_set_ = 0;
     }
 
-    /** @brief How many bits are set. */
+    /**
+     * @brief How many bits are set.
+     * @return The number of bits currently marked.
+     */
     [[nodiscard]] std::uint64_t set_count() const { return count_set_; }
 
-    /** @brief How many bits are clear. */
+    /**
+     * @brief How many bits are clear.
+     * @return The number of clear bits within capacity.
+     */
     [[nodiscard]] std::uint64_t clear_count() const { return capacity_ - count_set_; }
 
     /**
      * @brief   Finds the first run of consecutive clear bits.
      *
      * @param[in] length   Run length wanted; zero or over-capacity asks
-     *                     fail immediately.
+     * fail immediately.
      * @return  Index of the run start, or kInvalidIndex when none fits.
      * @note    Words with no clear bit are skipped whole.
      * @since   0.1.0

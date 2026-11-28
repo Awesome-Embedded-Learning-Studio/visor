@@ -1,3 +1,9 @@
+/**
+ * @file label.hpp
+ * @brief The stating control: text on screen, sized by its own measurement,
+ * taking no input.
+ */
+
 #pragma once
 
 #include <string_view>
@@ -27,16 +33,24 @@ namespace visor::ui {
  */
 class Label : public Widget {
   public:
+    /** @brief Measures the text and bounds the label to exactly what it says. */
     Label(base::PointI origin, std::string_view text, const draw::MonoFont& font,
           canvas::ColorRole role = canvas::ColorRole::Foreground, int scale = 1) noexcept;
 
-    /// Re-measures and resizes at the same origin. An unchanged text
-    /// reports nothing, matching set_visible's stance on no-op calls.
+    /**
+     * @brief Re-measures and resizes at the same origin. An unchanged text
+     * reports nothing, matching set_visible's stance on no-op calls.
+     */
     void set_text(std::string_view text) noexcept;
 
+    /**
+     * @brief The text the label shows.
+     * @return The view handed to the constructor or set_text.
+     */
     [[nodiscard]] std::string_view text() const noexcept;
 
   protected:
+    /** @brief Paints the text in the member role over the measured bounds. */
     void on_draw(const Painter& painter) const noexcept override;
 
   private:

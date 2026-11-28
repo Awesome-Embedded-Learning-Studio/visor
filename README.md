@@ -12,7 +12,7 @@ visor 面向想看一个跨宿主 GUI 框架如何从零搭起来的读者。想
 
 框架已经能在 PC 上离屏跑通完整一轮管线：事件进，状态变，像素出。
 
-- 构建与验证骨架。CTest 统一跑测试，验收脚本把六道检查（普通构建、ASan/UBSan、TSan、格式、静态检查、取模工具独立构建）合成一条命令。
+- 构建与验证骨架。CTest 统一跑测试，验收脚本把八道检查（普通构建、ASan/UBSan、TSan、格式、静态检查、取模工具独立构建、no-void-cast 强转拒绝、Doxygen 头文件地板）合成一条命令。
 - 基础词汇库。`Point`/`Size`/`Rect` 几何模板按半开区间语义处理矩形，`BitRange`/`BitMask`/`Bitmap` 位操作库自 Cinux 移植，1bpp 位布局画布行主序、MSB 在前。
 - 事件与时间。指针与键盘的按下、抬起、移动事件用 `std::variant` 承载，宿主表提供显示提交、事件读取、毫秒时钟与拉起程序四口，核心经表旁的判空自由函数拉取，空表不终止。
 - 控件层。`Widget` 树先序绘制、逆序命中，焦点链随 Tab 导航，已有 `Rectangle`、`Button`、`Checkbox`、`Label`、`Slider`、`TextBox`、`RadioGroup`、`Dropdown`、`Knob` 九个控件加 `HBox`/`VBox` 排列盒，下拉框打开时经 set_bounds 长成列表、新旧两框都申报欠画，`Label` 靠文本测量自己定尺寸，盒子排子走 `set_bounds`（新旧两框都申报欠画），单选组与下拉框收编了四个带外方向键的首批消费者，`Knob` 是 270 度表盘、按角度定位、指针跟手、方框四角可抓的第九个控件。运行时主题（`set_theme` 沿树换极性，切换即申报欠画）与逐角圆角（`fill_rounded` 逐行跨度）就位。核心点名 Tab、Enter、Space、Backspace 与四个方向键（方向键取带外值，避开与文本码点约定的正面相撞），其余键码归宿主与控件自行解释，产文本的宿主把可打印键按码点送入（空格的 32 与激活的 57 各读各的，激活消费者两者都认）。运行循环一轮一键（按下与抬起永不同轮，按压帧由结构担保），Button 键盘与指针双路激活，抬起配对完成。指针交互有捕获语义：按压归属住 InputRouter，移动有主归主（拖拽）、无主按命中（悬停），点击合成为松手落回界内才开火。
@@ -38,11 +38,13 @@ ctest --test-dir build --output-on-failure
 
 测试全部通过时 ctest 汇总 `100% tests passed`。判例集里有一道交叉编译判例，把 Cinux 链接的各层喂给交叉工具链编译，优先进 `/opt/arm-gnu-toolchain` 的 armv7 编译器（i.MX6ULL 判例机的目标架构），PATH 或系统的 ARM 工具链兜底，全部缺席时这道判例大声失败。
 
-每批收尾的必跑验收是一条命令，六道检查（普通构建、ASan/UBSan、TSan、格式、静态检查、取模工具独立构建）任何一步失败即停，单项怎么手动跑也见 [验收脚本 README](scripts/checks/README.md)：
+每批收尾的必跑验收是一条命令，八道检查（普通构建、ASan/UBSan、TSan、格式、静态检查、取模工具独立构建、no-void-cast 强转拒绝、Doxygen 头文件地板）任何一步失败即停，单项怎么手动跑也见 [验收脚本 README](scripts/checks/README.md)：
 
 ```bash
 VISOR_CHECK_JOBS=4 scripts/checks/acceptance.sh
 ```
+
+同一条验收的 quick lane 也在 CI 里跑（[.github/workflows/visor-check.yml](.github/workflows/visor-check.yml)，Arch 容器，push 与 PR 触发）。
 
 ## 黑白控件演示
 
@@ -77,6 +79,6 @@ DISPLAY=:0 ./build/examples/snake
 
 - [跟跑教程](document/tutorials/01-skeleton.md)：从空仓库到动画信号台、贪吃蛇与颜色三层拆分的三十一章正文，入口导读与逐批推进记录在[教程目录](document/tutorials/README.md)。
 - [待办清单](document/todo/README.md)：按验收梯队分站的路线图，含分叉前置条件与留档决定。
-- [验收脚本 README](scripts/checks/README.md)：六道检查各自覆盖什么。
+- [验收脚本 README](scripts/checks/README.md)：八道检查各自覆盖什么。
 
 API 文档不入库，`visor.docs` 目标生成到 `build/api/`。

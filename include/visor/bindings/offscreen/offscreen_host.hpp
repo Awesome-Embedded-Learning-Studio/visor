@@ -1,3 +1,9 @@
+/**
+ * @file offscreen_host.hpp
+ * @brief The offscreen host: a fake screen in PC memory, the first filler of
+ * the host table and the judgment double.
+ */
+
 #pragma once
 
 #include "visor/base/containers/ring_queue.hpp"
@@ -31,61 +37,104 @@ namespace visor::host {
  */
 class OffscreenHost {
   public:
-    /// The mono double, unchanged: a Mono1 screen of this size.
+    /** @brief Builds the mono double, unchanged: a Mono1 screen of this size. */
     OffscreenHost(int width, int height);
 
-    /// The same double speaking another format. A submission whose format is
-    /// not this host's is refused and counted, same as one out of bounds.
+    /**
+     * @brief Builds the same double speaking one chosen format.
+     * The same double speaking another format. A submission whose format is
+     * not this host's is refused and counted, same as one out of bounds.
+     */
     OffscreenHost(int width, int height, PixelFormat format);
 
-    /// Total ch2 feed capacity. The ring holds one fewer than this (one slot
-    /// stays empty to tell full from empty), so the default feed takes fifteen
-    /// events; a fuller host raises the number, nothing else changes.
+    /**
+     * Total ch2 feed capacity. The ring holds one fewer than this (one slot
+     * stays empty to tell full from empty), so the default feed takes fifteen
+     * events; a fuller host raises the number, nothing else changes.
+     */
     static constexpr std::size_t kFeedCapacity = 16;
 
-    /// The table a canvas submits to; handing this to the core is all a host is.
-    /// Building the channel is not a const act: the table carries mutable access.
+    /**
+     * @brief The table a canvas submits to; handing this to the core is all a host is.
+     * Building the channel is not a const act: the table carries mutable access.
+     * @return The host table, with this host as its context.
+     */
     [[nodiscard]] HostTable table() noexcept;
 
-    /// Reads a received mono pixel; out-of-bounds reads as unlit, and a color
-    /// host answers false (use get_pixel there).
+    /**
+     * @brief Reads a received mono pixel; out-of-bounds reads as unlit, and a color
+     * host answers false (use get_pixel there).
+     * @return True when the pixel is lit; false when unlit, out of bounds or
+     * the host is color.
+     */
     [[nodiscard]] bool get(base::PointI p) const noexcept;
 
-    /// Reads a received pixel in this host's own format, widened to 32 bits:
-    /// Mono1 answers 0 or 1, RGB565 the 16-bit word, XRGB8888 the 0xAARRGGBB
-    /// word. Out-of-bounds reads as zero.
+    /**
+     * @brief Reads a received pixel in this host's own format, widened to 32 bits:
+     * Mono1 answers 0 or 1, RGB565 the 16-bit word, XRGB8888 the 0xAARRGGBB
+     * word. Out-of-bounds reads as zero.
+     * @return The pixel widened to 32 bits; zero when out of bounds.
+     */
     [[nodiscard]] std::uint32_t get_pixel(base::PointI p) const noexcept;
 
-    /// The format this host accepts.
+    /**
+     * @brief The format this host accepts.
+     * @return The PixelFormat every submission must carry.
+     */
     [[nodiscard]] PixelFormat format() const noexcept;
 
-    /// Successful region receptions, full frames included.
+    /**
+     * @brief Successful region receptions, full frames included.
+     * @return The count of accepted regions since construction.
+     */
     [[nodiscard]] int flush_count() const noexcept;
 
-    /// Refused submissions: wrong format, null pixels, an empty region, or a
-    /// rectangle leaving the frame.
+    /**
+     * @brief Refused submissions since construction.
+     * Refused submissions: wrong format, null pixels, an empty region, or a
+     * rectangle leaving the frame.
+     * @return The count of refused regions.
+     */
     [[nodiscard]] int rejected_count() const noexcept;
 
-    /// Feeds one synthetic event for the core to poll through the table.
-    /// Returns false when the feed is full: the newcomer is dropped and
-    /// counted, the residents untouched. Dropping is a host decision, and a
-    /// test double reports its own drops.
+    /**
+     * @brief Feeds one synthetic event for the core to poll through the table.
+     * Returns false when the feed is full: the newcomer is dropped and
+     * counted, the residents untouched. Dropping is a host decision, and a
+     * test double reports its own drops.
+     * @return True when the feed took the event; false when it dropped the
+     * newcomer.
+     */
     [[nodiscard]] bool push_event(const Event& event) noexcept;
 
-    /// Events the feed refused since construction.
+    /**
+     * @brief Events the feed refused since construction.
+     * @return The count of dropped events.
+     */
     [[nodiscard]] int dropped_event_count() const noexcept;
 
-    /// Advances the scripted clock. std::uint64_t arithmetic wraps past the
-    /// top of its range on purpose: that is the ch2 wraparound lesson, and
-    /// durations stay correct under unsigned subtraction.
+    /**
+     * @brief Advances the scripted clock by a delta of milliseconds.
+     * Advances the scripted clock. std::uint64_t arithmetic wraps past the
+     * top of its range on purpose: that is the ch2 wraparound lesson, and
+     * durations stay correct under unsigned subtraction.
+     */
     void advance_ms(std::uint64_t delta) noexcept;
 
-    /// Writes the received frame as a binary PBM (P4), the debug image format.
-    /// Mono1 only: a color frame has no PBM spelling, so a color host answers
-    /// false rather than writing a misleading picture.
+    /**
+     * @brief Writes the received frame as a binary PBM (P4), the debug image format.
+     * Mono1 only: a color frame has no PBM spelling, so a color host answers
+     * false rather than writing a misleading picture.
+     * @return True when the file was written; false for a color host or a
+     * failed write.
+     */
     [[nodiscard]] bool save_pbm(std::string_view path) const noexcept;
 
   private:
+    /**
+     * The table's flush callback: recovers the host from the context and
+     * hands the region to handle_flush.
+     */
     static void flush_thunk(void* context, const FlushRegion& region) noexcept;
     static bool poll_event_thunk(void* context, Event& out) noexcept;
     static std::uint64_t clock_thunk(void* context) noexcept;
@@ -102,7 +151,11 @@ class OffscreenHost {
     std::vector<std::uint8_t> frame_; // the canvas packing of format_
 };
 
-/// @brief Writes rows as a binary PBM (P4): "P4\n<w> <h>\n", then packed rows.
+/**
+ * @brief Writes rows as a binary PBM (P4): "P4\n<w> <h>\n", then packed rows.
+ * @return True when the file opened and every row went out; false when the
+ * write failed.
+ */
 [[nodiscard]] bool write_pbm(std::string_view path, int width, int height,
                              std::span<const std::uint8_t> rows, std::size_t stride_bytes) noexcept;
 

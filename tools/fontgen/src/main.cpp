@@ -68,8 +68,10 @@ bool write_text_file(std::string_view path, std::string_view contents) {
     return out.good();
 }
 
-/// Whole-text decimal, at least one digit: a size that is not a size refuses
-/// instead of half-parsing.
+/**
+ * Whole-text decimal, at least one digit: a size that is not a size refuses
+ * instead of half-parsing.
+ */
 std::optional<std::size_t> parse_size(std::string_view text) {
     if (text.empty()) {
         return std::nullopt;
@@ -82,8 +84,10 @@ std::optional<std::size_t> parse_size(std::string_view text) {
     return value;
 }
 
-/// "8x16" -> (8, 16). Anything else -- no x, a third part, a non-number, a
-/// zero dimension -- is not a cell spec.
+/**
+ * "8x16" -> (8, 16). Anything else -- no x, a third part, a non-number, a
+ * zero dimension -- is not a cell spec.
+ */
 std::optional<std::pair<std::size_t, std::size_t>> parse_cell(std::string_view text) {
     const std::size_t split = text.find('x');
     if (split == std::string_view::npos) {
@@ -97,7 +101,7 @@ std::optional<std::pair<std::size_t, std::size_t>> parse_cell(std::string_view t
     return std::pair{*width, *height};
 }
 
-/// Hex with a 0x prefix or plain decimal, within the Unicode range.
+/** Hex with a 0x prefix or plain decimal, within the Unicode range. */
 std::optional<std::uint32_t> parse_codepoint(std::string_view text) {
     std::uint32_t value = 0;
     if (text.starts_with("0x") || text.starts_with("0X")) {
@@ -122,8 +126,10 @@ std::optional<std::uint32_t> parse_codepoint(std::string_view text) {
     return value;
 }
 
-/// "0x20:0x7e" or "32:126": both ends in the codepoint grammar, first not
-/// past last.
+/**
+ * "0x20:0x7e" or "32:126": both ends in the codepoint grammar, first not
+ * past last.
+ */
 std::optional<std::pair<std::uint32_t, std::uint32_t>> parse_range(std::string_view text) {
     const std::size_t split = text.find(':');
     if (split == std::string_view::npos) {
@@ -137,8 +143,10 @@ std::optional<std::pair<std::uint32_t, std::uint32_t>> parse_range(std::string_v
     return std::pair{*first, *last};
 }
 
-/// What the option pairs said. Zero cells and a zero codepoint mark "not
-/// given", which is how the font mode notices a missing requirement.
+/**
+ * What the option pairs said. Zero cells and a zero codepoint mark "not
+ * given", which is how the font mode notices a missing requirement.
+ */
 struct Options {
     std::string name; // empty means "derive from the input file's stem"
     bool has_name = false;
@@ -152,9 +160,11 @@ struct Options {
     bool has_range = false;
 };
 
-/// Parses "--flag value" pairs after the two positional arguments. False on
-/// an unknown flag, a dangling value or a malformed number; whether the font
-/// requirements arrived is the mode's business.
+/**
+ * Parses "--flag value" pairs after the two positional arguments. False on
+ * an unknown flag, a dangling value or a malformed number; whether the font
+ * requirements arrived is the mode's business.
+ */
 bool parse_options(int argc, char** argv, Options& options) {
     for (int i = 4; i < argc; i += 2) {
         if (i + 1 >= argc) {
@@ -195,7 +205,7 @@ bool parse_options(int argc, char** argv, Options& options) {
     return true;
 }
 
-/// Reads and parses the input once; the modes only differ after this.
+/** Reads and parses the input once; the modes only differ after this. */
 std::optional<visor::fontgen::MonoImage> read_image(std::string_view input_path) {
     const auto bytes = visor::fontgen::read_binary_file(input_path);
     if (!bytes.has_value()) {

@@ -1,3 +1,9 @@
+/**
+ * @file theme.hpp
+ * @brief The color scheme layer: semantic roles mapped to inks, with the
+ * light, dark and color presets.
+ */
+
 #pragma once
 
 #include <cstdint>
@@ -6,9 +12,11 @@
 
 namespace visor::ui {
 
-/// Per-corner rounding, each radius in pixels. Zero is square. The radius is
-/// clamped to half the shorter side at draw time, so an oversized radius
-/// collapses into a capsule instead of overflowing.
+/**
+ * Per-corner rounding, each radius in pixels. Zero is square. The radius is
+ * clamped to half the shorter side at draw time, so an oversized radius
+ * collapses into a capsule instead of overflowing.
+ */
 struct CornerRadius {
     std::uint8_t top_left = 0;
     std::uint8_t top_right = 0;
@@ -43,9 +51,11 @@ struct Theme {
     canvas::Ink disabled = canvas::Ink::white();
     CornerRadius corner_radius{};
 
-    /// The ink a role names. The switch is exhaustive on purpose: adding a
-    /// role without teaching the themes about it should be a compiler warning,
-    /// not a silent fallback.
+    /**
+     * The ink a role names. The switch is exhaustive on purpose: adding a
+     * role without teaching the themes about it should be a compiler warning,
+     * not a silent fallback.
+     */
     [[nodiscard]] constexpr canvas::Ink ink(canvas::ColorRole role) const noexcept {
         switch (role) {
             case canvas::ColorRole::Background:
@@ -67,10 +77,10 @@ struct Theme {
     }
 };
 
-/// The original polarity: unlit ground, lit ink, square corners.
+/** The original polarity: unlit ground, lit ink, square corners. */
 inline constexpr Theme kLightTheme{};
 
-/// The opposite polarity: lit ground, unlit ink, square corners.
+/** The opposite polarity: lit ground, unlit ink, square corners. */
 inline constexpr Theme kDarkTheme{
     .background = canvas::Ink::white(),
     .foreground = canvas::Ink::black(),

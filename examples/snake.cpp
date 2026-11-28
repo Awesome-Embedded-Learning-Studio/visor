@@ -129,7 +129,7 @@ constexpr bool is_opposite(Direction first, Direction second) noexcept {
 
 /**
  * @brief The rules, without a painter: a fixed grid, a body array, a food and
- *        a two-slot turn queue.
+ * a two-slot turn queue.
  *
  * The simulation is deliberately a plain object. tick() advances it, on_draw()
  * only reads it, and the two-slot queue is what makes a fast "up, then left"
@@ -148,8 +148,10 @@ class SnakeGame {
     void pause() noexcept;
     void resume() noexcept;
     void turn(Direction direction) noexcept;
-    /// One simulation step. True when the board changed (a move, a meal, a
-    /// death, a win); false when the game was not running.
+    /**
+     * One simulation step. True when the board changed (a move, a meal, a
+     * death, a win); false when the game was not running.
+     */
     bool step() noexcept;
 
     [[nodiscard]] State state() const noexcept { return state_; }
@@ -162,11 +164,15 @@ class SnakeGame {
     [[nodiscard]] Direction direction() const noexcept { return direction_; }
     [[nodiscard]] const std::array<Cell, kCapacity>& body() const noexcept { return body_; }
     [[nodiscard]] static bool inside(Cell cell) noexcept;
-    /// Whether the next head may land on cell: the tail is excluded unless
-    /// the move eats, because a non-growing step vacates the tail.
+    /**
+     * Whether the next head may land on cell: the tail is excluded unless
+     * the move eats, because a non-growing step vacates the tail.
+     */
     [[nodiscard]] bool safe_for_next(Cell cell) const noexcept;
-    /// Scripted demos and the self-test place food directly; the normal game
-    /// only gets it from place_food.
+    /**
+     * Scripted demos and the self-test place food directly; the normal game
+     * only gets it from place_food.
+     */
     void set_food_for_test(Cell cell) noexcept;
 
   private:

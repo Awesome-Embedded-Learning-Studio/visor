@@ -1,3 +1,8 @@
+/**
+ * @file color.hpp
+ * @brief The canvas color vocabulary: the Ink word and the ColorRole slots.
+ */
+
 #pragma once
 
 #include <cstddef>
@@ -16,17 +21,36 @@ namespace visor::canvas {
 struct Ink {
     std::uint32_t argb = 0;
 
+    /**
+     * @brief Word equality: two inks match when all four bytes match.
+     * @return True when the argb words are equal.
+     */
     [[nodiscard]] friend constexpr bool operator==(Ink lhs, Ink rhs) noexcept {
         return lhs.argb == rhs.argb;
     }
+    /**
+     * @brief Word inequality, the negation of operator==.
+     * @return True when the argb words differ.
+     */
     [[nodiscard]] friend constexpr bool operator!=(Ink lhs, Ink rhs) noexcept {
         return !(lhs == rhs);
     }
 
+    /**
+     * @brief Opaque black, the unlit end of the two-state fill.
+     * @return The black ink word.
+     */
     [[nodiscard]] static constexpr Ink black() noexcept { return Ink{0xff000000}; }
+    /**
+     * @brief Opaque white, the lit end of the two-state fill.
+     * @return The white ink word.
+     */
     [[nodiscard]] static constexpr Ink white() noexcept { return Ink{0xffffffff}; }
 
-    /// Opaque ink from a 0xRRGGBB word; the alpha byte is filled in.
+    /**
+     * @brief Opaque ink from a 0xRRGGBB word; the alpha byte is filled in.
+     * @return The ink word with alpha forced opaque.
+     */
     [[nodiscard]] static constexpr Ink from_rgb(std::uint32_t rgb) noexcept {
         return Ink{0xff000000U | (rgb & 0x00ffffffU)};
     }
@@ -54,7 +78,7 @@ enum class ColorRole : std::uint8_t {
     Disabled,
 };
 
-/// The number of slots in ColorRole; the paint layer's table size.
+/** The number of slots in ColorRole; the paint layer's table size. */
 inline constexpr std::size_t kColorRoleCount = static_cast<std::size_t>(ColorRole::Disabled) + 1;
 
 } // namespace visor::canvas

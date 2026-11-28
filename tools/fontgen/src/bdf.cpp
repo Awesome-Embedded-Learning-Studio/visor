@@ -17,9 +17,11 @@
 namespace visor::fontgen {
 namespace {
 
-/// One line per step, trimmed of the newline and stray spaces; blank lines
-/// come through empty (they are legal padding), nullopt means the buffer
-/// ended. BDF is line-oriented text, so this cursor is the whole walk.
+/**
+ * One line per step, trimmed of the newline and stray spaces; blank lines
+ * come through empty (they are legal padding), nullopt means the buffer
+ * ended. BDF is line-oriented text, so this cursor is the whole walk.
+ */
 class LineCursor {
   public:
     explicit LineCursor(std::span<const std::uint8_t> bytes) : bytes_{bytes} {}
@@ -51,8 +53,10 @@ class LineCursor {
     std::size_t pos_ = 0;
 };
 
-/// A keyword line is the keyword followed by a space (or the line's end);
-/// "STARTCHARSET" is not a STARTCHAR.
+/**
+ * A keyword line is the keyword followed by a space (or the line's end);
+ * "STARTCHARSET" is not a STARTCHAR.
+ */
 bool is_keyword(std::string_view line, std::string_view keyword) {
     return line.starts_with(keyword) &&
            (line.size() == keyword.size() || line[keyword.size()] == ' ');
@@ -67,7 +71,7 @@ std::optional<long> parse_int(std::string_view token) {
     return value;
 }
 
-/// The first whitespace-separated token of the text after a keyword.
+/** The first whitespace-separated token of the text after a keyword. */
 std::string_view first_token(std::string_view rest) {
     while (!rest.empty() && rest.front() == ' ') {
         rest.remove_prefix(1);
@@ -89,9 +93,11 @@ std::optional<std::uint8_t> hex_nibble(char c) {
     return std::nullopt;
 }
 
-/// A glyph as the file spelled it, before the line grid is known: offset_y
-/// needs FONT_ASCENT, which the properties block may precede or follow the
-/// glyphs with, so the fold happens once at the end.
+/**
+ * A glyph as the file spelled it, before the line grid is known: offset_y
+ * needs FONT_ASCENT, which the properties block may precede or follow the
+ * glyphs with, so the fold happens once at the end.
+ */
 struct RawGlyph {
     std::uint32_t codepoint = 0;
     MonoImage image;

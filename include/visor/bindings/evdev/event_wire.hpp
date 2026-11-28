@@ -1,3 +1,9 @@
+/**
+ * @file event_wire.hpp
+ * @brief The evdev event wire: Linux input words translated into the core's
+ * Event, with the state a stream does not repeat.
+ */
+
 #pragma once
 
 #include <cstdint>
@@ -13,12 +19,14 @@
 
 namespace visor::host::evdev {
 
-/// The three fields translation reads from Linux's struct input_event. The
-/// timestamp is deliberately absent: its two timeval words are 8 bytes wide
-/// on 64-bit Linux and 4 on 32-bit, while the translator never reads them.
-/// The host adapter copies type, code and value out of the kernel word; the
-/// clock stays the host table's job. Mirroring only what is read keeps this
-/// layer free of a platform-dependent layout and of the kernel headers.
+/**
+ * The three fields translation reads from Linux's struct input_event. The
+ * timestamp is deliberately absent: its two timeval words are 8 bytes wide
+ * on 64-bit Linux and 4 on 32-bit, while the translator never reads them.
+ * The host adapter copies type, code and value out of the kernel word; the
+ * clock stays the host table's job. Mirroring only what is read keeps this
+ * layer free of a platform-dependent layout and of the kernel headers.
+ */
 struct WireEvent {
     std::uint16_t type = 0;
     std::uint16_t code = 0;
@@ -68,9 +76,9 @@ inline constexpr std::uint16_t kKeyRightMeta = 126;
 
 /**
  * @brief The state a Linux input stream does not repeat in every word: the
- *        pointer position relative axes accumulate into, and the modifiers
- *        pressed so far. One state lives per input device for the adapter's
- *        lifetime.
+ * pointer position relative axes accumulate into, and the modifiers
+ * pressed so far. One state lives per input device for the adapter's
+ * lifetime.
  *
  * The starting pointer is (0, 0), the top-left of the screen. Relative moves
  * are clamped to the screen size the state was built with, so a pointer that
@@ -79,15 +87,21 @@ inline constexpr std::uint16_t kKeyRightMeta = 126;
  */
 class EvdevState {
   public:
+    /**
+     * @brief Builds the tracking state for one screen; the pointer starts
+     * at its top-left.
+     */
     explicit EvdevState(base::SizeI screen) noexcept;
 
   private:
     friend std::optional<host::Event> translate_event(EvdevState& state,
                                                       const WireEvent& wire) noexcept;
 
-    /// Sets or clears the bit for one physical modifier key and recomputes
-    /// the named flags. Left and right halves are separate bits so releasing
-    /// one hand does not clear a flag the other hand still holds.
+    /**
+     * Sets or clears the bit for one physical modifier key and recomputes
+     * the named flags. Left and right halves are separate bits so releasing
+     * one hand does not clear a flag the other hand still holds.
+     */
     void set_modifier(std::uint16_t code, bool pressed) noexcept;
 
     base::SizeI screen_;
@@ -123,6 +137,9 @@ class EvdevState {
  * 3), where the kernel has lost events and the tracked pointer and modifiers
  * may be stale. This layer drops it like any other synchronization word and
  * does not rebuild the state yet.
+ *
+ * @return The translated Event, or nothing when the word carries no event
+ * for the core.
  */
 [[nodiscard]] std::optional<host::Event> translate_event(EvdevState& state,
                                                          const WireEvent& wire) noexcept;

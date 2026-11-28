@@ -63,8 +63,10 @@
 
 namespace {
 
-/// Touches every linked layer with real instantiations, so the target
-/// compiler sees the templates the desktop build sees, not just headers.
+/**
+ * Touches every linked layer with real instantiations, so the target
+ * compiler sees the templates the desktop build sees, not just headers.
+ */
 template <visor::base::SizeI Screen, typename Format>
 bool exercise_canvas_family() {
     visor::canvas::Canvas<Screen, Format> full;
@@ -79,10 +81,12 @@ bool exercise_canvas_family() {
            swap.front_pixels().size() == full.kBufferBytes;
 }
 
-/// The probe's answer: true when the exercised layers behave on the target.
-/// Anonymous on purpose: nothing on the desktop links it -- the cross
-/// compiler reads this file as a standalone unit, and the maybe-unused keeps
-/// that pass's unused-function warning quiet.
+/**
+ * The probe's answer: true when the exercised layers behave on the target.
+ * Anonymous on purpose: nothing on the desktop links it -- the cross
+ * compiler reads this file as a standalone unit, and the maybe-unused keeps
+ * that pass's unused-function warning quiet.
+ */
 [[maybe_unused]] bool cross_probe_runs() {
     using visor::base::PointI;
     using visor::base::RectI;

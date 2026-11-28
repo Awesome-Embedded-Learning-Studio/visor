@@ -1,0 +1,34 @@
+name: visor-check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  acceptance-quick:
+    # Arch Linux matches the maintainer's toolchain family and carries a
+    # wayland package new enough for the wayland-client>=1.26 configure floor.
+    # The job runs the repo's own eight-lane acceptance in its quick lane:
+    # three build matrices, both static checks and the fontgen standalone
+    # build. Test execution (the --full lane) stays a deliberate local run
+    # until Xvfb and headless weston are probed inside the container.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: archlinux:base
+    steps:
+      - name: Install toolchain
+        run: |
+          # The stock archlinux:base image carries no pacman secret key, so
+          # the keyring-refresh hook fails with "no secret key available to
+          # sign with"; initialize the local trust db before anything else.
+          pacman-key --init
+          pacman -Sy --needed --noconfirm archlinux-keyring
+          pacman -Syu --noconfirm base-devel cmake ninja gcc clang libx11 wayland \
+            wayland-protocols pkgconf python3 git
+      - uses: actions/checkout@v4
+      - name: Mark workspace safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Acceptance (quick lane)
+        run: scripts/checks/acceptance.sh

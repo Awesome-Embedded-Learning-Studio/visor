@@ -1,3 +1,8 @@
+/**
+ * @file mono_font.hpp
+ * @brief Generated font views and the layout cursor that walks text through them.
+ */
+
 #pragma once
 
 #include <algorithm>
@@ -22,7 +27,7 @@ namespace visor::draw {
  * proportional source carries its own advance -- and the signed offsets place
  * the bitmap relative to the pen so a glyph may overhang its cell. A strip
  * cut fills both offsets with zero; the fields wait for the proportional
- * sources (BDF and friends) the font input line will bring.
+ * sources (BDF and friends) the font input line adds later.
  */
 struct GlyphEntry {
     std::uint32_t codepoint = 0; ///< Which character this glyph renders.
@@ -52,7 +57,10 @@ struct MonoFont {
     std::span<const GlyphEntry> glyphs;
     std::span<const std::uint8_t> bits;
 
-    /// Binary-searches the codepoint; null when the font has no glyph for it.
+    /**
+     * @brief Binary-searches the codepoint; null when the font has no glyph for it.
+     * @return The matching glyph's entry, or a null pointer.
+     */
     [[nodiscard]] constexpr const GlyphEntry* glyph(std::uint32_t codepoint) const noexcept {
         const auto found = std::ranges::lower_bound(glyphs, codepoint, {}, &GlyphEntry::codepoint);
         if (found == glyphs.end() || found->codepoint != codepoint) {
@@ -61,7 +69,10 @@ struct MonoFont {
         return &*found;
     }
 
-    /// Assembles one glyph's bitmap view over the shared bit block.
+    /**
+     * @brief Assembles one glyph's bitmap view over the shared bit block.
+     * @return The glyph's rows as a MonoBitmap over the shared bits.
+     */
     [[nodiscard]] constexpr MonoBitmap bitmap(const GlyphEntry& entry) const noexcept {
         return MonoBitmap{
             .width = entry.width,
@@ -85,24 +96,29 @@ struct MonoFont {
  */
 class TextLayout {
   public:
-    /// Where a glyph paints, relative to the text origin the caller chose.
+    /** @brief Where a glyph paints, relative to the text origin the caller chose. */
     struct Placement {
         base::PointI pos;
         const GlyphEntry* glyph = nullptr;
     };
 
-    /// The clamp both consumers share; public so callers can scale what they
-    /// measure with exactly the factor the cursor will use.
+    /**
+     * @brief The clamp both consumers share; public so callers can scale what
+     * they measure with exactly the factor the cursor uses.
+     * @return The scale when it is at least one, otherwise one.
+     */
     [[nodiscard]] static constexpr int clamped(int scale) noexcept { return scale < 1 ? 1 : scale; }
 
+    /** @brief Binds the font, text and scale the cursor is about to walk. */
     constexpr TextLayout(const MonoFont& font, std::string_view utf8, int scale) noexcept
         : font_{&font}, utf8_{utf8}, scale_{clamped(scale)} {}
 
     /**
      * @brief   Decodes the next code point and reports where its glyph paints.
      * @note    nullopt means the text is exhausted. Newlines consume no
-     *          placement, and code points the font has no glyph for are
-     *          skipped; both still advance the internal walk.
+     * placement, and code points the font has no glyph for are
+     * skipped; both still advance the internal walk.
+     * @return  The next placement, or nullopt once the text is exhausted.
      */
     [[nodiscard]] constexpr std::optional<Placement> next() noexcept {
         while (pos_ < utf8_.size()) {
@@ -132,12 +148,18 @@ class TextLayout {
         return std::nullopt;
     }
 
-    /// The pen's current position on its line, in scaled pixels: after next()
-    /// returns a glyph, this is where the pen sits past that glyph's advance.
+    /**
+     * @brief The pen's current position on its line, in scaled pixels: after next()
+     * returns a glyph, this is where the pen sits past that glyph's advance.
+     * @return The scaled pen position on the current line.
+     */
     [[nodiscard]] constexpr int pen_x() const noexcept { return pen_ * scale_; }
 
-    /// Lines seen so far, counting the one in progress: a text with no
-    /// newline at all has one line, each newline adds one more.
+    /**
+     * @brief Lines seen so far, counting the one in progress: a text with no
+     * newline at all has one line, each newline adds one more.
+     * @return The number of lines, at least one.
+     */
     [[nodiscard]] constexpr std::size_t line_count() const noexcept { return line_ + 1; }
 
   private:
@@ -159,6 +181,7 @@ class TextLayout {
  * line grid: line_count * line_height, so the empty string is one empty
  * line tall and every newline adds a full line_height. Characters without a
  * glyph contribute nothing, per the cursor's rules.
+ * @return The width and height of the laid-out block at its clamped scale.
  */
 [[nodiscard]] constexpr base::SizeI measure_text(const MonoFont& font, std::string_view utf8,
                                                  int scale) noexcept {

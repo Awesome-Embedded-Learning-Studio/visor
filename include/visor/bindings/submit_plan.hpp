@@ -1,3 +1,9 @@
+/**
+ * @file submit_plan.hpp
+ * @brief The submission policy between a core's regions and a host's
+ * batched puts: clip, merge, collapse when full.
+ */
+
 #pragma once
 
 #include "visor/base/geometry/point.hpp"
@@ -11,8 +17,8 @@ namespace visor::host {
 
 /**
  * @brief The submission policy between the regions a core submits and the
- *        puts a host sends: clip to the window, merge what touches, collapse
- *        when full.
+ * puts a host sends: clip to the window, merge what touches, collapse
+ * when full.
  *
  * A round of rendering hands the host its regions one call at a time -- a
  * strip rebuild arrives as five bands -- and each put is a request the wire
@@ -40,18 +46,28 @@ class SubmitPlan {
   public:
     static constexpr std::size_t kCapacity = 8;
 
-    /// The pre-open plan: empty bounds clip everything away, so a host built
-    /// but not yet opened drops instead of batching. open() installs the real
-    /// rectangle.
+    /**
+     * @brief Builds the pre-open plan: empty bounds clip everything away.
+     * The pre-open plan: empty bounds clip everything away, so a host built
+     * but not yet opened drops instead of batching. open() installs the real
+     * rectangle.
+     */
     constexpr SubmitPlan() noexcept = default;
 
-    /// The bounds every push is clipped to, the host's own rectangle.
+    /**
+     * @brief Builds a plan clipped to the host's own rectangle.
+     * The bounds every push is clipped to, the host's own rectangle.
+     */
     explicit constexpr SubmitPlan(base::RectI bounds) noexcept : bounds_{bounds} {}
 
-    /// Clips the area to the bounds and merges it with every resident it
-    /// touches, cascading until no neighbor is left. An area missing the
-    /// bounds entirely is dropped; a push onto a full list collapses the
-    /// residents into one box first.
+    /**
+     * @brief Clips the area to the bounds and merges it with every resident
+     * it touches, cascading until no neighbor is left.
+     * Clips the area to the bounds and merges it with every resident it
+     * touches, cascading until no neighbor is left. An area missing the
+     * bounds entirely is dropped; a push onto a full list collapses the
+     * residents into one box first.
+     */
     constexpr void push(base::RectI area) noexcept {
         const base::RectI visible = base::intersect(area, bounds_);
         if (visible.is_empty()) {
@@ -78,22 +94,40 @@ class SubmitPlan {
         ++count_;
     }
 
-    /// Planned rectangles, in no promised order. Coverage of everything
-    /// pushed is the contract, arrangement is not.
+    /**
+     * @brief The number of planned rectangles.
+     * Planned rectangles, in no promised order. Coverage of everything
+     * pushed is the contract, arrangement is not.
+     * @return How many rectangles the batch currently holds.
+     */
     [[nodiscard]] constexpr std::size_t count() const noexcept { return count_; }
+
+    /**
+     * @brief Whether the plan holds no rectangles.
+     * @return True when nothing is planned.
+     */
     [[nodiscard]] constexpr bool empty() const noexcept { return count_ == 0; }
+
+    /**
+     * @brief Reads one planned rectangle by position.
+     * @return The rectangle at index, valid for any index below count().
+     */
     [[nodiscard]] constexpr base::RectI at(std::size_t index) const noexcept {
         return areas_[index];
     }
 
-    /// Retires the batch without executing it; the drained host calls this
-    /// after the puts go out.
+    /**
+     * @brief Retires the batch without executing it; the drained host calls this
+     * after the puts go out.
+     */
     constexpr void clear() noexcept { count_ = 0; }
 
   private:
-    /// True when the two rectangles overlap or share an edge of positive
-    /// length. Half-open ranges: a strict overlap on one axis and a
-    /// touch-or-overlap on the other. Corner contact alone merges nothing.
+    /**
+     * True when the two rectangles overlap or share an edge of positive
+     * length. Half-open ranges: a strict overlap on one axis and a
+     * touch-or-overlap on the other. Corner contact alone merges nothing.
+     */
     [[nodiscard]] static constexpr bool merges(base::RectI a, base::RectI b) noexcept {
         const bool x_overlap = a.pos.x < (b.pos.x + b.size.w) && b.pos.x < (a.pos.x + a.size.w);
         const bool y_overlap = a.pos.y < (b.pos.y + b.size.h) && b.pos.y < (a.pos.y + a.size.h);
@@ -102,8 +136,10 @@ class SubmitPlan {
         return (x_overlap && y_touch) || (x_touch && y_overlap);
     }
 
-    /// Folds every resident into one bounding box occupying the first slot,
-    /// the overflow stance the dirty collector set.
+    /**
+     * Folds every resident into one bounding box occupying the first slot,
+     * the overflow stance the dirty collector set.
+     */
     constexpr void collapse() noexcept {
         base::RectI box = areas_[0];
         for (std::size_t i = 1; i < count_; ++i) {

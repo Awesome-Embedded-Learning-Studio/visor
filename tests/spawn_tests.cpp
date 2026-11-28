@@ -17,16 +17,20 @@
 
 namespace {
 
-/// One child's whole answer: the words it sent down the gifted pipe plus the
-/// exit word it left behind, in the pair every birth judgment wants.
+/**
+ * One child's whole answer: the words it sent down the gifted pipe plus the
+ * exit word it left behind, in the pair every birth judgment wants.
+ */
 struct Answer {
     std::string words;
     int exit_status = -1;
 };
 
-/// Drains the pipe until the child's end closes, then reaps the child. The
-/// read blocks until EOF, so the answer arrives whole or the judgment hangs
-/// -- either way the truth gets said.
+/**
+ * Drains the pipe until the child's end closes, then reaps the child. The
+ * read blocks until EOF, so the answer arrives whole or the judgment hangs
+ * -- either way the truth gets said.
+ */
 Answer collect(int read_end, pid_t child) noexcept {
     std::string words;
     for (;;) {

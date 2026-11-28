@@ -151,6 +151,8 @@ B1 的宿主只保证整幅接收。我们跟着 `handle_flush` 的清单数一�
 
 ```cpp
 /// @brief Writes rows as a binary PBM (P4): "P4\n<w> <h>\n", then packed rows.
+/// @return True when the file opened and every row went out; false when the
+///         write failed.
 [[nodiscard]] bool write_pbm(std::string_view path, int width, int height,
                              std::span<const std::uint8_t> rows, std::size_t stride_bytes) noexcept;
 ```

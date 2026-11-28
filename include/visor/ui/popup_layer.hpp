@@ -1,3 +1,9 @@
+/**
+ * @file popup_layer.hpp
+ * @brief A full-screen transparent mount that floats one subtree above the
+ * window that logically owns it.
+ */
+
 #pragma once
 
 #include "visor/base/geometry/point.hpp"
@@ -40,30 +46,47 @@ namespace visor::ui {
  */
 class PopupLayer final : public Widget {
   public:
-    /// Called after an outside press detached the content. The content is
-    /// still alive and caller-owned at the call.
+    /**
+     * Called after an outside press detached the content. The content is
+     * still alive and caller-owned at the call.
+     */
     using DismissHandler = void (*)(PopupLayer& self, Widget& content, void* context);
 
+    /** @brief Bounds the layer to the screen it covers. */
     explicit PopupLayer(base::RectI bounds) noexcept;
 
-    /// Adopts content and shows the layer. False when content is null, this
-    /// layer, already open, or already owned by another parent. The layer
-    /// raises itself, so it paints and hits above the root's other children.
+    /**
+     * Adopts content and shows the layer. False when content is null, this
+     * layer, already open, or already owned by another parent. The layer
+     * raises itself, so it paints and hits above the root's other children.
+     */
     [[nodiscard]] bool open(Widget* content) noexcept;
 
-    /// Detaches and returns the content, or null when nothing was open.
+    /** Detaches and returns the content, or null when nothing was open. */
     [[nodiscard]] Widget* close() noexcept;
 
+    /**
+     * @brief Whether the layer currently holds content.
+     * @return True while a popup is open.
+     */
     [[nodiscard]] bool is_open() const noexcept { return content_ != nullptr; }
+    /**
+     * @brief The mounted subtree, if any.
+     * @return The content the layer adopted, null while closed.
+     */
     [[nodiscard]] Widget* content() const noexcept { return content_; }
 
+    /** @brief Wires the dismiss callback and its context word. */
     void set_on_dismiss(DismissHandler handler, void* context = nullptr) noexcept;
 
-    /// An outside press lands on the layer itself (the content and its
-    /// children were asked first), so this closes and consumes it.
+    /**
+     * @brief An outside press lands on the layer itself (the content and its
+     * children were asked first), so this closes and consumes it.
+     */
     void on_pointer_down(base::PointI at, host::Modifiers modifiers) noexcept override;
 
   protected:
+    /** @brief Paints nothing; the content child carries every pixel. */
     void on_draw([[maybe_unused]] const Painter& painter) const noexcept override {}
     // The layer paints nothing; the content child carries every pixel.
 

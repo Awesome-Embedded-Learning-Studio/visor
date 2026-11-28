@@ -97,9 +97,11 @@ constexpr timespec kWaitSlice{.tv_sec = 0, .tv_nsec = 10'000'000};
 
 } // namespace
 
-/// The protocol's own wiring: every listener the compositor calls through,
-/// gathered where the protocol headers are visible. The listeners write the
-/// host's state directly -- they are the host's own hands, not visitors.
+/**
+ * The protocol's own wiring: every listener the compositor calls through,
+ * gathered where the protocol headers are visible. The listeners write the
+ * host's state directly -- they are the host's own hands, not visitors.
+ */
 struct WaylandWindowHost::Wiring {
     static void offer(WaylandWindowHost& host, std::optional<Event> word) noexcept {
         if (!word.has_value()) {

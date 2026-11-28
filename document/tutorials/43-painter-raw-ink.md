@@ -7,7 +7,7 @@
 咱们翻开 `include/visor/ui/painter.hpp`，`draw_image` 排在 `draw_bitmap` 与 `fill_rounded` 中间。头文件注释把它的身份说死，content imagery, not a role，贴的是内容图像，不是语义槽位。槽位咱们垫半句白话，说的就是控件报色时从中取名的七个 ColorRole，控件报名字、主题定颜色，裸墨一节咱们正式展开。咱们把参数逐个念下来。`words` 指向一整块 XRGB8888 像素，每个 32 位字按 0xAARRGGBB 读，高八位是透明度旗标，XRGB 格式把它读作忽略。`width` 与 `height` 是图像自己的尺寸，`stride_words` 是行距，按字数给，因为解码出来的图像常带着自己的行距，行尾可能有衬垫。注释末句把来路说清，this is the verb a windowed program's pixels arrive on，一个窗口程序的像素就从它到达画笔：
 
 ```cpp
-    /// Pastes a rectangle of XRGB8888 words (0xAARRGGBB values, stride_words
+    /// @brief Pastes a rectangle of XRGB8888 words (0xAARRGGBB values, stride_words
     /// apart) at the given point: content imagery, not a role. Each source
     /// word is its own ink, and the target's traits fold it -- a 565 canvas
     /// quantizes the channels, a mono canvas takes the polarity (any
@@ -102,10 +102,12 @@
 重载一多，咱们最怕两份实现各改各的，剪裁口径走出两个版本。`CanvasPainter` 的做法是把笔画收进私有帮手，帮手吃的是折算完的目标像素：
 
 ```cpp
+    /// @brief Fills a half-open rectangle with the role's resolved pixel.
     void fill(base::RectI area, canvas::ColorRole role) const noexcept override {
         fill_with(area, pixel(role));
     }
 
+    /// @brief Fills a half-open rectangle with a raw ink folded through the canvas traits.
     void fill(base::RectI area, canvas::Ink ink) const noexcept override {
         fill_with(area, CanvasT::Traits::from_ink(ink));
     }

@@ -1,3 +1,8 @@
+/**
+ * @file emit.hpp
+ * @brief C++ header emission for fontgen's image and strip-font conversions.
+ */
+
 #pragma once
 
 #include <cstddef>
@@ -12,8 +17,10 @@
 
 namespace visor::fontgen {
 
-/// @brief Why a header could not be emitted. Recoverable: the caller reports
-///        it, nothing terminates.
+/**
+ * @brief Why a header could not be emitted. Recoverable: the caller reports
+ * it, nothing terminates.
+ */
 enum class EmitError {
     kEmptyName,         ///< The identifier is the empty string.
     kNameTooLong,       ///< Over the 63-character symbol limit.
@@ -23,17 +30,22 @@ enum class EmitError {
     kNoGlyphs,          ///< A font header with no glyphs has nothing to consume.
 };
 
-/// @brief One-line, user-facing wording for each emit failure.
+/**
+ * @brief One-line, user-facing wording for each emit failure.
+ * @return The one-line wording for the given error.
+ */
 [[nodiscard]] const char* describe(EmitError error) noexcept;
 
 /**
  * @brief   Reports whether name is a valid namespace leaf for the generated
- *          header: an identifier that is not a C++ keyword, at most 63 chars.
+ * header: an identifier that is not a C++ keyword, at most 63 chars.
  *
  * A valid identifier that happens to be a keyword would produce
  * "namespace visor::assets::int", which fails at the consumer's compile step,
  * far away from the tool run. The check lives here so the mistake dies at the
  * tool's own exit code instead.
+ *
+ * @return True when name is fit to use as the namespace leaf.
  */
 [[nodiscard]] bool valid_asset_name(std::string_view name) noexcept;
 
@@ -48,6 +60,8 @@ enum class EmitError {
  * @param[in] name        Namespace leaf, must satisfy valid_asset_name.
  * @param[in] source_hint Path of the source image, shown in comments only.
  * @param[in] image       The packed pixels to embed.
+ *
+ * @return The generated header text, or EmitError wording for the refusal.
  */
 [[nodiscard]] std::expected<std::string, EmitError>
 emit_bitmap_header(std::string_view name, std::string_view source_hint, const MonoImage& image);
@@ -67,8 +81,10 @@ emit_bitmap_header(std::string_view name, std::string_view source_hint, const Mo
  * core-facing assets, images are anybody's.
  *
  * @param[in] cell_width/cell_height/first_codepoint  The cut the glyphs came
- *            from; they ride the regenerate comment, and cell_height doubles
- *            as the line height.
+ * from; they ride the regenerate comment, and cell_height doubles
+ * as the line height.
+ *
+ * @return The generated header text, or EmitError wording for the refusal.
  */
 [[nodiscard]] std::expected<std::string, EmitError>
 emit_font_header(std::string_view name, std::string_view source_hint,

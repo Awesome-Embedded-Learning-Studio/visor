@@ -1,3 +1,9 @@
+/**
+ * @file rectangle.hpp
+ * @brief The simplest decoration widget: one filled rectangle, no state, no
+ * events.
+ */
+
 #pragma once
 
 #include "visor/canvas/color.hpp"
@@ -18,6 +24,7 @@ class Rectangle : public Widget {
     canvas::ColorRole fill = canvas::ColorRole::Foreground;
 
   protected:
+    /** @brief Paints the rectangle: one fill in the member role. */
     void on_draw(const Painter& painter) const noexcept override;
 };
 

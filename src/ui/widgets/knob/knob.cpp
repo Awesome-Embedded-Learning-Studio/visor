@@ -22,19 +22,21 @@ using visor::base::RectI;
 using visor::canvas::ColorRole;
 using visor::ui::Painter;
 
-/// The sine table's unit: one unit of sine is 1/4096 of a full swing.
+/** The sine table's unit: one unit of sine is 1/4096 of a full swing. */
 constexpr int kSineScale = 4096;
-/// The face starts at the lower-left and sweeps 270 degrees to the lower-right,
-/// leaving the gap at six o'clock.
+/**
+ * The face starts at the lower-left and sweeps 270 degrees to the lower-right,
+ * leaving the gap at six o'clock.
+ */
 constexpr int kDialStartDegrees = 135;
 constexpr int kDialSweepDegrees = 270;
-/// The direction table's resolution: 256 directions around the circle.
+/** The direction table's resolution: 256 directions around the circle. */
 constexpr int kAngleSteps = 256;
-/// The face covers 270 of those steps; the remaining 64 are the gap.
+/** The face covers 270 of those steps; the remaining 64 are the gap. */
 constexpr int kFaceSteps = (kDialSweepDegrees * kAngleSteps) / 360;
-/// The lower-left end's index in the direction table.
+/** The lower-left end's index in the direction table. */
 constexpr int kDialStartIndex = (kDialStartDegrees * kAngleSteps) / 360;
-/// The gap's two halves, each clamped to its nearer end.
+/** The gap's two halves, each clamped to its nearer end. */
 constexpr int kGapHalf = (kAngleSteps - kFaceSteps) / 2;
 
 // Bhaskara I's sine approximation in fixed point: for d in [0, 180],
@@ -58,8 +60,10 @@ constexpr int sine_degrees(int degrees) noexcept {
     return sign * ((4 * product * kSineScale) / (40500 - product));
 }
 
-/// One screen-space direction, y pointing down: index 0 is east, 64 south,
-/// 128 west, 192 north.
+/**
+ * One screen-space direction, y pointing down: index 0 is east, 64 south,
+ * 128 west, 192 north.
+ */
 struct Direction {
     std::int16_t x;
     std::int16_t y;

@@ -1,3 +1,9 @@
+/**
+ * @file event_wire.hpp
+ * @brief The Cinux event wire: the kernel's event words translated into the
+ * core's Event.
+ */
+
 #pragma once
 
 #include <cstdint>
@@ -8,10 +14,12 @@
 
 namespace visor::host::cinux {
 
-/// The /dev/event0 wire format, one event per read. The field layout mirrors
-/// the kernel's struct (kernel/gui/event.hpp in the CinuxOS tree); visor
-/// owns this mirror so the adapter reads raw bytes and translates, and a
-/// layout drift shows up as a failed translation, not a silent misparse.
+/**
+ * The /dev/event0 wire format, one event per read. The field layout mirrors
+ * the kernel's event record (kernel/gui/event.hpp in the CinuxOS tree); visor
+ * owns this mirror so the adapter reads raw bytes and translates, and a
+ * layout drift shows up as a failed translation, not a silent misparse.
+ */
 enum class WireType : std::uint8_t {
     Move = 0,
     MouseDown = 1,
@@ -20,6 +28,10 @@ enum class WireType : std::uint8_t {
     KeyUp = 4,
 };
 
+/**
+ * @brief The mouse word of the wire: absolute position, relative motion and
+ * the button state as the kernel reports it.
+ */
 struct WireMouse {
     std::int32_t x;
     std::int32_t y;
@@ -31,6 +43,10 @@ struct WireMouse {
     bool middle;
 };
 
+/**
+ * @brief The key word of the wire: one press or release with its modifiers
+ * and, when the kernel filled one, the ASCII byte.
+ */
 struct WireKey {
     char ascii;
     std::uint8_t scancode;
@@ -40,6 +56,10 @@ struct WireKey {
     bool alt;
 };
 
+/**
+ * @brief One word off the wire: the type discriminant and the payload it
+ * selects from the union.
+ */
 struct WireEvent {
     WireType type;
     union {
@@ -62,11 +82,19 @@ struct WireEvent {
  * them. A key with neither an ascii nor a
  * known scancode, or a type out of range, translates to nothing -- the
  * adapter drops it, the same honest refusal as an empty table entry.
+ *
+ * @return The translated Event, or nothing when the word carries no event
+ * the core names.
  */
 [[nodiscard]] std::optional<host::Event> translate_event(const WireEvent& wire) noexcept;
 
-/// The scancode half of the table, exposed for the adapter's documentation
-/// and the judgments: which raw codes map onto the core's named keys.
+/**
+ * @brief The scancode half of the translation table.
+ * The scancode half of the table, exposed for the adapter's documentation
+ * and the judgments: which raw codes map onto the core's named keys.
+ * @return The core's named code for the scancode, or nothing when the table
+ * holds no entry.
+ */
 [[nodiscard]] std::optional<std::uint32_t> named_key_for(std::uint8_t scancode) noexcept;
 
 } // namespace visor::host::cinux

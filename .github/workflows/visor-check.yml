@@ -2,8 +2,17 @@ name: visor-check
 
 on:
   push:
+    # Branch pushes are covered by the pull_request event (which checks the
+    # merge result); this trigger guards direct pushes and merges on main.
+    branches: [main]
   pull_request:
   workflow_dispatch:
+
+# New runs on the same PR (or ref) cancel the stale one instead of piling
+# up behind the 45-minute arch install.
+concurrency:
+  group: visor-check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   acceptance-quick:

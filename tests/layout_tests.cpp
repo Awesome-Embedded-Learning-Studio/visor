@@ -3,6 +3,7 @@
 #include "visor/base/geometry/point.hpp"
 #include "visor/base/geometry/rect.hpp"
 #include "visor/base/geometry/size.hpp"
+#include <array>
 #include <cstddef>
 
 #include "visor/bindings/events/key_words.hpp"
@@ -17,6 +18,7 @@
 #include "visor/ui/run_loop.hpp"
 #include "visor/ui/widgets/box/box.hpp"
 #include "visor/ui/widgets/slider/slider.hpp"
+#include "visor/ui/widgets/widget.hpp"
 
 void run_layout_tests() {
     using visor::base::PointI;
@@ -108,6 +110,35 @@ void run_layout_tests() {
         VISOR_CHECK_EQ(cell_b.bounds(),
                        (RectI{.pos = PointI{0, 2}, .size = SizeI{.w = 6, .h = 3}}));
         VISOR_CHECK_EQ(tail.bounds(), (RectI{.pos = PointI{6, 0}, .size = SizeI{.w = 10, .h = 6}}));
+    }
+
+    // The linear door itself: for_each_child visits every direct child once,
+    // in add order, and the same pointer child(index) would have returned.
+    // An empty widget calls the visitor zero times.
+    {
+        visor::ui::HBox row(row_bounds);
+        std::array<visor::ui::Rectangle, 4> cells{
+            {
+                visor::ui::Rectangle{RectI{.pos = PointI{0, 0}, .size = SizeI{.w = 1, .h = 1}}},
+                visor::ui::Rectangle{RectI{.pos = PointI{0, 0}, .size = SizeI{.w = 2, .h = 1}}},
+                visor::ui::Rectangle{RectI{.pos = PointI{0, 0}, .size = SizeI{.w = 3, .h = 1}}},
+                visor::ui::Rectangle{RectI{.pos = PointI{0, 0}, .size = SizeI{.w = 4, .h = 1}}},
+            },
+        };
+        for (auto& cell : cells) {
+            VISOR_CHECK(row.add_child(&cell));
+        }
+        int visits = 0;
+        row.for_each_child([&row, &visits, &cells](visor::ui::Widget& widget) {
+            VISOR_CHECK_EQ(&widget, static_cast<visor::ui::Widget*>(&cells[visits]));
+            VISOR_CHECK_EQ(row.child(static_cast<std::size_t>(visits)), &widget);
+            ++visits;
+        });
+        VISOR_CHECK_EQ(visits, 4);
+        visor::ui::VBox empty(row_bounds);
+        int empty_visits = 0;
+        empty.for_each_child([&empty_visits](visor::ui::Widget&) { ++empty_visits; });
+        VISOR_CHECK_EQ(empty_visits, 0);
     }
 
     // The slider, end to end through the router: the press grabs (the value

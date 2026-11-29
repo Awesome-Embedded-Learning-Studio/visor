@@ -114,11 +114,31 @@ class Widget {
 
     /**
      * The child at index in add order, null past the count. Costs one link hop
-     * per index, so it is a walking door for layout, not a spot query. The
-     * layout walks read their children through this door; ownership and order
-     * belong to add_child.
+     * per index, so it is a walking door for spot lookups, not the way to
+     * sweep the list: a whole-list walk goes through for_each_child below.
+     * Ownership and order belong to add_child.
      */
     [[nodiscard]] Widget* child(std::size_t index) noexcept;
+
+    /**
+     * @brief Visits every direct child once, in add order, one link hop per
+     * child.
+     *
+     * The linear door beside child(index): a layout that walks the whole list
+     * pays n hops here against the n(n-1)/2 the index door costs, because the
+     * index door restarts at the head on every call. The visitor receives each
+     * child in turn and may call set_bounds on it, the layout's own right. It
+     * must not add or remove children of this widget while the walk runs: the
+     * walk holds the current node's next link, and a removal would strand it.
+     *
+     * @param[in] visitor Called once per child with the child's pointer.
+     */
+    template <typename Visitor>
+    void for_each_child(Visitor&& visitor) noexcept {
+        for (Widget* walk = first_child_; walk != nullptr; walk = walk->next_sibling_) {
+            visitor(*walk);
+        }
+    }
 
     /**
      * @brief Moves this widget to the top of its parent's child list, where draw()

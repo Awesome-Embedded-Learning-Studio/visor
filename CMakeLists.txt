@@ -13,6 +13,19 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 option(VISOR_SANITIZE "ASan+UBSan 开关" OFF)
 option(VISOR_TSAN "TSan 开关" OFF)
 
+# The build is described by JSON, not by a wall of -D flags: config/base.json
+# carries every default, config/profiles/<name>.json a named build, and the
+# gitignored visor.local.json a personal override. cmake/VisorConfig.cmake
+# merges the three, validates every key against the schema, and prints what it
+# decided. VISOR_PROFILE empty means base only.
+set(VISOR_PROFILE "" CACHE STRING
+    "配置档名，对应 config/profiles/<名字>.json；留空只用 config/base.json")
+option(VISOR_LOCAL_CONFIG "读取个人覆盖文件 visor.local.json" ON)
+set(VISOR_LOCAL_FILE "${CMAKE_SOURCE_DIR}/visor.local.json" CACHE FILEPATH
+    "个人覆盖文件的位置，验收与 CI 把它关掉")
+include(${CMAKE_SOURCE_DIR}/cmake/VisorConfig.cmake)
+
+
 # The two sanitizers are configure-time exclusive: their runtime libraries
 # cannot load into one process, so the conflict fails here, not at link time.
 if(VISOR_SANITIZE AND VISOR_TSAN)
@@ -49,7 +62,8 @@ find_program(VISOR_DOXYGEN NAMES doxygen)
 # per host (B4 principle): the contract pieces sit at the top, each host
 # implementation below its own leaf. The ui layer stays flat in src/ui.
 add_library(visor.core INTERFACE)
-target_include_directories(visor.core INTERFACE ${CMAKE_SOURCE_DIR}/include)
+target_include_directories(visor.core INTERFACE ${CMAKE_SOURCE_DIR}/include
+                                               ${CMAKE_BINARY_DIR}/generated)
 add_library(visor.host STATIC src/bindings/host.cpp)
 target_link_libraries(visor.host PUBLIC visor.core)
 add_library(visor.host.offscreen STATIC src/bindings/offscreen/offscreen_host.cpp)
@@ -76,49 +90,53 @@ target_link_libraries(visor.host.evdev PUBLIC visor.core)
 # XOpenDisplay, the expose-driven repaint, the Xvfb judgments -- links the
 # system Xlib (a system library, not a third-party dependency, the stage
 # file's own words).
-add_library(visor.host.x11 STATIC src/bindings/x11/event_wire.cpp
-                                    src/bindings/x11/x11_window_host.cpp)
-find_package(X11 REQUIRED)
-target_link_libraries(visor.host.x11 PUBLIC visor.core X11::X11)
+if("x11" IN_LIST VISOR_HOSTS)
+    add_library(visor.host.x11 STATIC src/bindings/x11/event_wire.cpp
+                                        src/bindings/x11/x11_window_host.cpp)
+    find_package(X11 REQUIRED)
+    target_link_libraries(visor.host.x11 PUBLIC visor.core X11::X11)
+endif()
 # The Wayland binding: the window half speaks the client protocol through the
 # system libwayland (a system library, the X11 tier's own stance), and the
 # xdg-shell half is generated from the system's protocol XML by the system's
 # wayland-scanner -- nothing is vendored, the same line the X11 tier drew.
-find_package(PkgConfig REQUIRED)
-# The listener tables name the pointer's warp member, which only a 1.26-era
-# libwayland knows; older headers fail at compile time, so the floor is said
-# here instead.
-pkg_check_modules(VISOR_WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client>=1.26)
-pkg_check_modules(VISOR_WAYLAND_PROTOCOLS REQUIRED wayland-protocols)
-pkg_get_variable(VISOR_WAYLAND_PROTOCOLS_DATADIR wayland-protocols pkgdatadir)
-# Some distributions keep wayland-scanner beside libwayland in sbin, which
-# find_program does not search by default, so the package prefix hints it.
-find_program(VISOR_WAYLAND_SCANNER NAMES wayland-scanner REQUIRED
-             HINTS "${VISOR_WAYLAND_CLIENT_PREFIX}/bin" "${VISOR_WAYLAND_CLIENT_PREFIX}/../sbin"
-                   "${VISOR_WAYLAND_CLIENT_PREFIX}/sbin")
-set(VISOR_WAYLAND_GEN ${CMAKE_CURRENT_BINARY_DIR}/generated/wayland)
-add_custom_command(
-    OUTPUT ${VISOR_WAYLAND_GEN}/xdg-shell-protocol.c
-           ${VISOR_WAYLAND_GEN}/xdg-shell-client-protocol.h
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${VISOR_WAYLAND_GEN}
-    COMMAND ${VISOR_WAYLAND_SCANNER} client-header
-            ${VISOR_WAYLAND_PROTOCOLS_DATADIR}/stable/xdg-shell/xdg-shell.xml
-            ${VISOR_WAYLAND_GEN}/xdg-shell-client-protocol.h
-    COMMAND ${VISOR_WAYLAND_SCANNER} private-code
-            ${VISOR_WAYLAND_PROTOCOLS_DATADIR}/stable/xdg-shell/xdg-shell.xml
-            ${VISOR_WAYLAND_GEN}/xdg-shell-protocol.c
-    DEPENDS ${VISOR_WAYLAND_PROTOCOLS_DATADIR}/stable/xdg-shell/xdg-shell.xml
-    COMMENT "wayland-scanner 生成 xdg-shell 客户端代码"
-    VERBATIM)
-set_source_files_properties(${VISOR_WAYLAND_GEN}/xdg-shell-protocol.c PROPERTIES LANGUAGE C)
-add_library(visor.host.wayland STATIC src/bindings/wayland/event_wire.cpp
-                                      src/bindings/wayland/wayland_window_host.cpp
-                                      ${VISOR_WAYLAND_GEN}/xdg-shell-protocol.c)
-# The scanner's output is a generated guest, not house code: a SYSTEM include
-# keeps clang-tidy and clang-format from reading it as visor's own.
-target_include_directories(visor.host.wayland SYSTEM PRIVATE ${VISOR_WAYLAND_GEN})
-target_compile_definitions(visor.host.wayland PRIVATE _GNU_SOURCE) # memfd_create
-target_link_libraries(visor.host.wayland PUBLIC visor.core PRIVATE PkgConfig::VISOR_WAYLAND_CLIENT)
+if("wayland" IN_LIST VISOR_HOSTS)
+    find_package(PkgConfig REQUIRED)
+    # The listener tables name the pointer's warp member, which only a 1.26-era
+    # libwayland knows; older headers fail at compile time, so the floor is said
+    # here instead.
+    pkg_check_modules(VISOR_WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client>=1.26)
+    pkg_check_modules(VISOR_WAYLAND_PROTOCOLS REQUIRED wayland-protocols)
+    pkg_get_variable(VISOR_WAYLAND_PROTOCOLS_DATADIR wayland-protocols pkgdatadir)
+    # Some distributions keep wayland-scanner beside libwayland in sbin, which
+    # find_program does not search by default, so the package prefix hints it.
+    find_program(VISOR_WAYLAND_SCANNER NAMES wayland-scanner REQUIRED
+                 HINTS "${VISOR_WAYLAND_CLIENT_PREFIX}/bin" "${VISOR_WAYLAND_CLIENT_PREFIX}/../sbin"
+                       "${VISOR_WAYLAND_CLIENT_PREFIX}/sbin")
+    set(VISOR_WAYLAND_GEN ${CMAKE_CURRENT_BINARY_DIR}/generated/wayland)
+    add_custom_command(
+        OUTPUT ${VISOR_WAYLAND_GEN}/xdg-shell-protocol.c
+               ${VISOR_WAYLAND_GEN}/xdg-shell-client-protocol.h
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${VISOR_WAYLAND_GEN}
+        COMMAND ${VISOR_WAYLAND_SCANNER} client-header
+                ${VISOR_WAYLAND_PROTOCOLS_DATADIR}/stable/xdg-shell/xdg-shell.xml
+                ${VISOR_WAYLAND_GEN}/xdg-shell-client-protocol.h
+        COMMAND ${VISOR_WAYLAND_SCANNER} private-code
+                ${VISOR_WAYLAND_PROTOCOLS_DATADIR}/stable/xdg-shell/xdg-shell.xml
+                ${VISOR_WAYLAND_GEN}/xdg-shell-protocol.c
+        DEPENDS ${VISOR_WAYLAND_PROTOCOLS_DATADIR}/stable/xdg-shell/xdg-shell.xml
+        COMMENT "wayland-scanner 生成 xdg-shell 客户端代码"
+        VERBATIM)
+    set_source_files_properties(${VISOR_WAYLAND_GEN}/xdg-shell-protocol.c PROPERTIES LANGUAGE C)
+    add_library(visor.host.wayland STATIC src/bindings/wayland/event_wire.cpp
+                                          src/bindings/wayland/wayland_window_host.cpp
+                                          ${VISOR_WAYLAND_GEN}/xdg-shell-protocol.c)
+    # The scanner's output is a generated guest, not house code: a SYSTEM include
+    # keeps clang-tidy and clang-format from reading it as visor's own.
+    target_include_directories(visor.host.wayland SYSTEM PRIVATE ${VISOR_WAYLAND_GEN})
+    target_compile_definitions(visor.host.wayland PRIVATE _GNU_SOURCE) # memfd_create
+    target_link_libraries(visor.host.wayland PUBLIC visor.core PRIVATE PkgConfig::VISOR_WAYLAND_CLIENT)
+endif()
 add_library(
     visor.ui STATIC
     src/ui/widgets/widget.cpp
@@ -137,6 +155,14 @@ add_library(
     src/ui/popup_layer.cpp
     src/ui/text.cpp)
 target_link_libraries(visor.ui PUBLIC visor.core)
+
+# Vendored codecs, only when the build asks for runtime image decoding. With
+# the switch off nothing under third_party is read, built or scanned, so the
+# default configure stays free of third-party code and a machine without the
+# submodules still builds the whole framework.
+if(VISOR_ENABLE_IMAGE_PNG)
+    add_subdirectory(third_party)
+endif()
 
 file(GLOB_RECURSE VISOR_FORMAT_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_SOURCE_DIR}/include/*.hpp
@@ -181,5 +207,9 @@ if(VISOR_DOXYGEN)
 endif()
 
 enable_testing()
-add_subdirectory(tests)
-add_subdirectory(examples)
+if(VISOR_ENABLE_TESTS)
+    add_subdirectory(tests)
+endif()
+if(VISOR_ENABLE_EXAMPLES)
+    add_subdirectory(examples)
+endif()

@@ -1,0 +1,20 @@
+# visor build defaults. Every key the configuration may name lives here with
+# its default value, so a profile and a personal override only write what they
+# change. TOML carries its own comment syntax, so a formatter that reflows the
+# file on save keeps these notes.
+#
+# hosts is the set of host bindings this build carries. Dropping names drops
+# their libraries, and with them the system packages they need: a build with
+# no "x11" and no "wayland" configures on a machine that has neither.
+#
+# tests and examples turn the two subdirectories off.
+# image_png pulls in the zlib and libpng submodules; off by default, so a
+# plain configure stays free of third-party code.
+
+[target]
+hosts = ["offscreen", "posix", "cinux", "evdev", "x11", "wayland"]
+
+[features]
+tests = true
+examples = true
+image_png = false

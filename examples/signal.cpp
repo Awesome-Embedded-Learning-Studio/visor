@@ -18,6 +18,7 @@
 #include "visor/ui/input_router.hpp"
 #include "visor/ui/painter.hpp"
 #include "visor/ui/run_loop.hpp"
+#include "visor/ui/stroke.hpp"
 #include "visor/ui/text.hpp"
 #include "visor/ui/theme.hpp"
 #include "visor/ui/widgets/button/button.hpp"
@@ -58,6 +59,7 @@ using visor::ui::CornerRadius;
 using visor::ui::DirtyRegions;
 using visor::ui::InputRouter;
 using visor::ui::Knob;
+using visor::ui::paint_segment;
 using visor::ui::Painter;
 using visor::ui::RadioGroup;
 using visor::ui::Theme;
@@ -136,47 +138,6 @@ constexpr std::array<std::int16_t, 256> make_sine_table() noexcept {
 }
 
 inline constexpr auto kSineTable = make_sine_table();
-
-// A two-pixel Bresenham stroke, the scope's handwriting for curves whose
-// sample points would otherwise leave gaps. The Knob carries the same brush
-// for its pointer; the two live in different translation units on purpose,
-// the same stance the test doubles take.
-void plot_segment(const Painter& painter, PointI from, PointI to, ColorRole ink) noexcept {
-    int x = from.x;
-    int y = from.y;
-    int dx = to.x - x;
-    int dy = to.y - y;
-    const int step_x = dx < 0 ? -1 : 1;
-    const int step_y = dy < 0 ? -1 : 1;
-    if (dx < 0) {
-        dx = -dx;
-    }
-    if (dy < 0) {
-        dy = -dy;
-    }
-    const auto brush = [&painter, ink](PointI at) {
-        painter.plot(at, ink);
-        painter.plot(PointI{at.x + 1, at.y}, ink);
-        painter.plot(PointI{at.x, at.y + 1}, ink);
-        painter.plot(PointI{at.x + 1, at.y + 1}, ink);
-    };
-    int error = dx - dy;
-    while (true) {
-        brush(PointI{x, y});
-        if (x == to.x && y == to.y) {
-            return;
-        }
-        const int twice = 2 * error;
-        if (twice > -dy) {
-            error -= dy;
-            x += step_x;
-        }
-        if (twice < dx) {
-            error += dx;
-            y += step_y;
-        }
-    }
-}
 
 /**
  * @brief The animated plot: a 304x180 window that owns the phase and the
@@ -401,7 +362,7 @@ void Scope::draw_xy(const Painter& painter, ColorRole fg) const noexcept {
                     painter.plot(PointI{x, y}, fg);
                 }
             } else if (thick) {
-                plot_segment(painter, PointI{previous_x, previous_y}, PointI{x, y}, fg);
+                paint_segment(painter, PointI{previous_x, previous_y}, PointI{x, y}, fg);
             } else {
                 painter.plot(PointI{x, y}, fg);
             }

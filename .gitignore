@@ -9,3 +9,4 @@ __pycache__/
 CLAUDE.md
 visor_first_frame.pbm
 build-tsan/
+visor.local.toml

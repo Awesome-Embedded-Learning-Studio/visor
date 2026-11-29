@@ -1,0 +1,9 @@
+# The desktop build plus runtime image decoding. Everything else inherits from
+# config/base.toml, which is the point of the ladder: a profile names the
+# difference, not the whole build.
+#
+# Turn this on only after the submodules are present:
+#   git submodule update --init --recursive
+
+[features]
+image_png = true

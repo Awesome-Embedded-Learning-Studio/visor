@@ -1,0 +1,11 @@
+# Core-only profile: the render core and the host bindings that need no system
+# packages. No X11, no Wayland, no test suite (the suites link every host), no
+# demo binaries. This is the profile to configure on a bare machine, and the
+# one an MCU or freestanding experiment starts from.
+
+[target]
+hosts = ["offscreen", "posix", "cinux", "evdev"]
+
+[features]
+tests = false
+examples = false

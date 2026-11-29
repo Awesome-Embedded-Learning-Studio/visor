@@ -1,0 +1,15 @@
+# Copy this file to the repository root as visor.local.toml to override a build
+# for yourself. That name is gitignored, so it never reaches anyone else's tree.
+# Only the keys you want different need to appear.
+#
+#   cp config/visor.local.example.toml visor.local.toml
+#
+# CI and the acceptance script pass -DVISOR_LOCAL_CONFIG=OFF, so a local file
+# can never make a build pass here and fail there. To reproduce exactly what
+# they see, configure with that flag too.
+
+[target]
+hosts = ["offscreen", "posix", "cinux", "evdev", "x11", "wayland"]
+
+[features]
+tests = true

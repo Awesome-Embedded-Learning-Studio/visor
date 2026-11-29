@@ -12,6 +12,7 @@
 #include "visor/bindings/events/modifiers.hpp"
 #include "visor/canvas/color.hpp"
 #include "visor/ui/painter.hpp"
+#include "visor/ui/stroke.hpp"
 #include "visor/ui/theme.hpp"
 #include "visor/ui/widgets/widget.hpp"
 
@@ -98,45 +99,6 @@ inline constexpr auto kDirections = make_directions();
         }
     }
     return best;
-}
-
-// Bresenham with a two-pixel square brush: the pointer is the one stroke on
-// the face that must stay visible over the ring's inner ground.
-void paint_segment(const Painter& painter, PointI from, PointI to, ColorRole role) noexcept {
-    int x = from.x;
-    int y = from.y;
-    int dx = to.x - x;
-    int dy = to.y - y;
-    const int step_x = dx < 0 ? -1 : 1;
-    const int step_y = dy < 0 ? -1 : 1;
-    if (dx < 0) {
-        dx = -dx;
-    }
-    if (dy < 0) {
-        dy = -dy;
-    }
-    const auto brush = [&painter, role](PointI at) {
-        painter.plot(at, role);
-        painter.plot(PointI{at.x + 1, at.y}, role);
-        painter.plot(PointI{at.x, at.y + 1}, role);
-        painter.plot(PointI{at.x + 1, at.y + 1}, role);
-    };
-    int error = dx - dy;
-    while (true) {
-        brush(PointI{x, y});
-        if (x == to.x && y == to.y) {
-            return;
-        }
-        const int twice = 2 * error;
-        if (twice > -dy) {
-            error -= dy;
-            x += step_x;
-        }
-        if (twice < dx) {
-            error += dx;
-            y += step_y;
-        }
-    }
 }
 
 } // namespace

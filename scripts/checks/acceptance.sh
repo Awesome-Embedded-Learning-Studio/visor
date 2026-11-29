@@ -9,6 +9,10 @@
 # forked headless weston) and deserve one deliberate run, not one per
 # iteration. --full runs everything, and a batch is finished only when the
 # full lane is green; the quick lane is for the loops in between.
+#
+# The personal build override (visor.local.json) is switched off for every
+# matrix, so this script always builds the tracked configuration and a local
+# file can never make a build pass here and fail in CI.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -31,26 +35,27 @@ run_lane() {
     fi
 }
 
-echo "== 1/8 rel: configure, build, test =="
-run_lane build -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++
+echo "== 1/9 rel: configure, build, test =="
+run_lane build -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++ \
+    -DVISOR_LOCAL_CONFIG=OFF
 
-echo "== 2/8 asan/ubsan: configure, build, test =="
+echo "== 2/9 asan/ubsan: configure, build, test =="
 ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
     run_lane build-asan -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_CXX_COMPILER=g++ -DVISOR_SANITIZE=ON
+    -DCMAKE_CXX_COMPILER=g++ -DVISOR_SANITIZE=ON -DVISOR_LOCAL_CONFIG=OFF
 
-echo "== 3/8 tsan: configure, build, test =="
+echo "== 3/9 tsan: configure, build, test =="
 TSAN_OPTIONS=halt_on_error=1 \
     run_lane build-tsan -S . -B build-tsan -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_CXX_COMPILER=g++ -DVISOR_TSAN=ON
+    -DCMAKE_CXX_COMPILER=g++ -DVISOR_TSAN=ON -DVISOR_LOCAL_CONFIG=OFF
 
-echo "== 4/8 clang-format =="
+echo "== 4/9 clang-format =="
 cmake --build build --target visor.check-format
 
-echo "== 5/8 clang-tidy =="
+echo "== 5/9 clang-tidy =="
 cmake --build build --target visor.check-tidy
 
-echo "== 6/8 fontgen: standalone configure, build, test =="
+echo "== 6/9 fontgen: standalone configure, build, test =="
 cmake -S tools/fontgen -B build-fontgen -G Ninja
 cmake --build build-fontgen --parallel "$check_jobs"
 if [[ "$run_tests" == "1" ]]; then
@@ -59,13 +64,21 @@ fi
 
 # Lanes 7 and 8 are the aels-standard floor gates (installed 2026-11-24):
 # both run in either lane because they are static and cheap.
-echo "== 7/8 no-void-cast: tracked sources =="
+echo "== 7/9 no-void-cast: tracked sources =="
 mapfile -t cast_files < <(git ls-files '*.hpp' '*.cpp' '*.h' '*.c')
 scripts/checks/no-void-cast.sh "${cast_files[@]}"
 
-echo "== 8/8 doxygen lint: tracked headers =="
+echo "== 8/9 doxygen lint: tracked headers =="
 mapfile -t header_files < <(git ls-files '*.hpp')
 python3 scripts/checks/doxygen_lint.py --files "${header_files[@]}"
+
+# Lane 9 holds the build guards (installed 2026-11-28): the configuration
+# ladder's six cases, and the vendor pin check that a submodule's checkout
+# still matches what the repository records. Both are cheap and neither builds
+# anything.
+echo "== 9/9 build guards: config ladder, vendor pins =="
+scripts/checks/config_ladder.sh
+scripts/checks/vendor_pins.sh
 
 if [[ "$run_tests" == "1" ]]; then
     echo "acceptance: all green (full lane)"

@@ -1,3 +1,8 @@
+/**
+ * @file pen.hpp
+ * @brief The stroke layer: a short-lived drawing hand bound to one canvas.
+ */
+
 #pragma once
 
 #include "visor/base/geometry/point.hpp"
@@ -21,17 +26,20 @@ namespace visor::draw {
 template <typename CanvasT, typename Pixel>
 class Pen {
   public:
+    /** @brief Binds the pen to one canvas and one ink for its whole life. */
     constexpr Pen(CanvasT& target, Pixel ink) noexcept : canvas_{target}, ink_{ink} {}
 
-    /// Paints one pixel; an out-of-bounds plot vanishes silently. Const: the pen
-    /// never changes, the canvas it points at does.
+    /**
+     * @brief Paints one pixel; an out-of-bounds plot vanishes silently. Const:
+     * the pen never changes, the canvas it points at does.
+     */
     constexpr void plot(base::PointI p) const noexcept {
         // set reports out-of-bounds with its return value; drawing ignores that on
         // purpose, stroke algorithms must not check bounds at every step.
         static_cast<void>(canvas_.set(p, ink_));
     }
 
-    /// Fills the part of area that lands on the canvas, nothing outside.
+    /** @brief Fills the part of area that lands on the canvas, nothing outside. */
     constexpr void fill(base::RectI area) const noexcept {
         const base::RectI visible =
             base::intersect(area, base::RectI{

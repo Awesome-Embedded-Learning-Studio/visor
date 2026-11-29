@@ -10,15 +10,17 @@ namespace {
 
 using namespace visor::fontgen;
 
-/// Bytes from a text fixture; BDF is a line-oriented text format.
+/** Bytes from a text fixture; BDF is a line-oriented text format. */
 std::span<const std::uint8_t> bytes_of(std::string_view text) {
     return {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};
 }
 
-/// Four glyphs covering the shapes that matter: an empty-cell space, an
-/// ascender 'A', a descender comma (negative BBX yoff), and a CJK glyph with
-/// a two-byte UTF-8 code point -- listed out of codepoint order on purpose,
-/// the parser owes sorted output.
+/**
+ * Four glyphs covering the shapes that matter: an empty-cell space, an
+ * ascender 'A', a descender comma (negative BBX yoff), and a CJK glyph with
+ * a two-byte UTF-8 code point -- listed out of codepoint order on purpose,
+ * the parser owes sorted output.
+ */
 std::string_view sample_bdf() {
     return "STARTFONT 2.1\n"
            "FONT -test-fixed-medium-r-normal--12-120-75-75-c-60-iso10646-1\n"
@@ -221,7 +223,7 @@ void parse_survives_trailing_whitespace_and_crlf() {
     }
 }
 
-/// The subset main() hands to emit: one range over the sample.
+/** The subset main() hands to emit: one range over the sample. */
 std::vector<Glyph> subset(const BdfFont& font, std::uint32_t first, std::uint32_t last) {
     std::vector<Glyph> out;
     for (const Glyph& glyph : font.glyphs) {

@@ -1,3 +1,9 @@
+/**
+ * @file page_buffer.hpp
+ * @brief The SSD1306 GDDRAM image: the panel's own page layout and the
+ * translation of canvas pixels into it.
+ */
+
 #pragma once
 
 #include "visor/base/bit_ops/bitmask.hpp"
@@ -35,17 +41,27 @@ class PageBuffer {
     static constexpr std::size_t kPages = kHeight / 8;
     static constexpr std::size_t kBytes = kWidth * kPages;
 
-    /// GDDRAM address of one column byte: pages are contiguous spans of rows.
+    /**
+     * @brief GDDRAM address of one column byte: pages are contiguous spans
+     * of rows.
+     * @return The offset of that byte from the start of the GDDRAM image.
+     */
     static constexpr std::size_t byte_index(std::size_t page, std::size_t column) {
         return (page * kWidth) + column;
     }
 
-    /// Sets every byte to value, the buffer's own idle state.
+    /**
+     * @brief Sets every byte to one value, the buffer's own idle state.
+     * Sets every byte to value, the buffer's own idle state.
+     */
     constexpr void fill(std::uint8_t value) noexcept { bytes_.fill(value); }
 
-    /// Writes one pixel. Out-of-range coordinates skip silently, the same
-    /// stance as Canvas::set: the host sees any rect a region may name, and
-    /// the parts outside the panel simply do not exist.
+    /**
+     * @brief Writes one pixel, skipping out-of-range coordinates.
+     * Writes one pixel. Out-of-range coordinates skip silently, the same
+     * stance as Canvas::set: the host sees any rect a region may name, and
+     * the parts outside the panel simply do not exist.
+     */
     constexpr void set_pixel(int x, int y, bool on) noexcept {
         if (x < 0 || y < 0) {
             return;
@@ -62,7 +78,10 @@ class PageBuffer {
         bytes_[byte_index(row / 8, column)] = word.raw;
     }
 
-    /// Reads one pixel. Out-of-range reads as off, same as the canvas.
+    /**
+     * @brief Reads one pixel. Out-of-range reads as off, same as the canvas.
+     * @return True when the pixel is on; false when off or out of range.
+     */
     [[nodiscard]] constexpr bool get_pixel(int x, int y) const noexcept {
         if (x < 0 || y < 0) {
             return false;
@@ -76,7 +95,11 @@ class PageBuffer {
         return word.has(base::bit::mask_bit<std::uint8_t>(static_cast<std::uint8_t>(row % 8)));
     }
 
-    /// Raw GDDRAM bytes, pages in order, ready for the wire's data phase.
+    /**
+     * @brief The raw GDDRAM bytes, pages in order.
+     * Raw GDDRAM bytes, pages in order, ready for the wire's data phase.
+     * @return A span over the whole image, the bytes the wire wants.
+     */
     [[nodiscard]] constexpr std::span<const std::uint8_t> bytes() const noexcept { return bytes_; }
 
   private:
@@ -96,9 +119,9 @@ class PageBuffer {
  * spans eight rows, a region's height may not, so neighbours keep their bits.
  *
  * @note    The source bit position rides canvas::pixel_bit_position, the one
- *          home of that formula; the destination bit position is the panel's
- *          own, and lives in PageBuffer. Both ends of the translation name
- *          their layout exactly once.
+ * home of that formula; the destination bit position is the panel's
+ * own, and lives in PageBuffer. Both ends of the translation name
+ * their layout exactly once.
  */
 constexpr void write_region(PageBuffer& buffer, const FlushRegion& region) noexcept {
     for (int row = 0; row < region.rect.size.h; ++row) {

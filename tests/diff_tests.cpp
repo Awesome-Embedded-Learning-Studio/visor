@@ -8,6 +8,7 @@
 #include "visor/base/geometry/point.hpp"
 #include "visor/base/geometry/rect.hpp"
 #include "visor/base/geometry/size.hpp"
+#include "visor/bindings/host.hpp"
 #include "visor/bindings/offscreen/offscreen_host.hpp"
 #include "visor/canvas/canvas.hpp"
 #include "visor/canvas/color.hpp"
@@ -28,9 +29,11 @@ constexpr std::array<visor::base::RectI, 5> kScene{
     },
 };
 
-/// The pure coordinate reference: no drawing involved, just containment checks.
-/// Clipped areas need no special casing, a point outside the canvas is outside
-/// every area by construction.
+/**
+ * The pure coordinate reference: no drawing involved, just containment checks.
+ * Clipped areas need no special casing, a point outside the canvas is outside
+ * every area by construction.
+ */
 constexpr bool expected_on(int x, int y) {
     const visor::base::PointI p{x, y};
     return std::ranges::any_of(kScene, [&](const auto& area) { return area.contains(p); });
@@ -57,7 +60,7 @@ void run_diff_tests() {
 
     // Hand the finished frame to the offscreen host, the second reader in the ring.
     OffscreenHost mirror(128, 64);
-    VISOR_CHECK(mirror.table().submit_frame(canvas));
+    VISOR_CHECK(visor::host::submit_frame(mirror.table(), canvas));
 
     // Three comparisons over all 8192 pixels: canvas against the reference, the
     // host's received frame against the reference, and the host against the canvas.

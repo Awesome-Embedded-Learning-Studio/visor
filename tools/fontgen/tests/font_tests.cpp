@@ -62,9 +62,11 @@ void cut_rejects_zero_cell() {
     FG_CHECK_EQ(cut_glyph_sheet(sheet, 4, 0, 0x41).error(), CutError::kBadCell);
 }
 
-/// Two 2x2 glyphs, I and J: the smallest font that still shows per-glyph
-/// offsets, advances and the shared bit block. Strip metrics, as cut would
-/// fill them: advance is the cell width, offsets zero.
+/**
+ * Two 2x2 glyphs, I and J: the smallest font that still shows per-glyph
+ * offsets, advances and the shared bit block. Strip metrics, as cut would
+ * fill them: advance is the cell width, offsets zero.
+ */
 std::vector<Glyph> mini_font() {
     return {
         Glyph{.codepoint = 0x49, .image = testing::image_from(2, 2, {0x80, 0x40}), .advance = 2},

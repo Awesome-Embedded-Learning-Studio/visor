@@ -26,8 +26,9 @@ class SwapCanvas {
 `Canvas` 没有的动词有两个，`swap` 咱们前面见过，另一个是：
 
 ```cpp
-    /// The front store's raw rows: what the host last received, for a host
-    /// or a judgment that reads while the next round renders.
+    /// @brief The front store's raw rows: what the host last received, for a
+    /// host or a judgment that reads while the next round renders.
+    /// @return The front store's whole buffer as constant bytes.
     [[nodiscard]] constexpr std::span<const std::uint8_t> front_pixels() const noexcept {
         return front_.pixels();
     }

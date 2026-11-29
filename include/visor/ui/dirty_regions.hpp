@@ -1,3 +1,9 @@
+/**
+ * @file dirty_regions.hpp
+ * @brief The repaint debt collector: a fixed-capacity rectangle list that
+ * collapses to a bounding box on overflow so coverage never breaks.
+ */
+
 #pragma once
 
 #include "visor/base/geometry/rect.hpp"
@@ -22,30 +28,42 @@ namespace visor::ui {
  */
 class DirtyRegions {
   public:
-    /// Capacity before collapse. Sized for a scene's honest churn between two
-    /// frames; the collapse is the safety net, not the working mode.
+    /**
+     * Capacity before collapse. Sized for a scene's honest churn between two
+     * frames; the collapse is the safety net, not the working mode.
+     */
     static constexpr std::size_t kCapacity = 8;
 
-    /// Records one rectangle for repaint. An empty rectangle records nothing:
-    /// it owes no pixels. An overlap with a resident merges the two into their
-    /// bounding box, cascading while the grown rectangle keeps touching others.
+    /**
+     * @brief Records one rectangle for repaint. An empty rectangle records nothing:
+     * it owes no pixels. An overlap with a resident merges the two into their
+     * bounding box, cascading while the grown rectangle keeps touching others.
+     */
     void push(base::RectI area) noexcept;
 
-    /// Empties the list; a submitted frame leaves nothing owed.
+    /** @brief Empties the list; a submitted frame leaves nothing owed. */
     void clear() noexcept { count_ = 0; }
 
-    /// Regions currently on file, indices valid below count().
+    /** Regions currently on file, indices valid below count(). */
     [[nodiscard]] std::size_t count() const noexcept { return count_; }
+    /**
+     * @brief The region at index, valid only below count().
+     * @return The rectangle recorded at that slot.
+     */
     [[nodiscard]] base::RectI at(std::size_t index) const noexcept { return areas_[index]; }
 
-    /// True when any region on file intersects area. Intersection, not
-    /// containment: a strip clipping the corner of one dirty rectangle still
-    /// owes its repaint.
+    /**
+     * True when any region on file intersects area. Intersection, not
+     * containment: a strip clipping the corner of one dirty rectangle still
+     * owes its repaint.
+     */
     [[nodiscard]] bool touches(base::RectI area) const noexcept;
 
   private:
-    /// Folds the whole list into one bounding box at slot zero. Coverage of
-    /// everything pushed so far survives: the box contains every resident.
+    /**
+     * Folds the whole list into one bounding box at slot zero. Coverage of
+     * everything pushed so far survives: the box contains every resident.
+     */
     void collapse() noexcept;
 
     std::array<base::RectI, kCapacity> areas_{};

@@ -1,3 +1,9 @@
+/**
+ * @file canvas_painter.hpp
+ * @brief The Painter-to-canvas adapter: resolves theme roles into a target's
+ * pixels once and clips every stroke to the scene window it stores.
+ */
+
 #pragma once
 
 #include "visor/base/geometry/point.hpp"
@@ -43,8 +49,10 @@ class CanvasPainter final : public Painter {
   public:
     using Pixel = CanvasT::Pixel;
 
-    /// Whole-canvas window: the canvas is the entire scene, scene pixel (0, 0)
-    /// is the canvas corner.
+    /**
+     * Whole-canvas window: the canvas is the entire scene, scene pixel (0, 0)
+     * is the canvas corner.
+     */
     explicit CanvasPainter(CanvasT& canvas, const Theme& theme = kLightTheme) noexcept
         : canvas_{canvas}, window_{
                                .pos = base::PointI{0, 0},
@@ -57,33 +65,40 @@ class CanvasPainter final : public Painter {
         resolve(theme);
     }
 
-    /// Sub-window: the canvas stores exactly this scene rectangle, its pixel
-    /// (0, 0) holds the window's top-left corner. A window may be smaller than
-    /// the canvas (the tail strip of a rebuild); the surplus rows are left
-    /// untouched and never submitted.
+    /**
+     * Sub-window: the canvas stores exactly this scene rectangle, its pixel
+     * (0, 0) holds the window's top-left corner. A window may be smaller than
+     * the canvas (the tail strip of a rebuild); the surplus rows are left
+     * untouched and never submitted.
+     */
     CanvasPainter(CanvasT& canvas, base::RectI window, const Theme& theme = kLightTheme) noexcept
         : canvas_{canvas}, window_{window} {
         resolve(theme);
     }
 
+    /** @brief Fills a half-open rectangle with the role's resolved pixel. */
     void fill(base::RectI area, canvas::ColorRole role) const noexcept override {
         fill_with(area, pixel(role));
     }
 
+    /** @brief Fills a half-open rectangle with a raw ink folded through the canvas traits. */
     void fill(base::RectI area, canvas::Ink ink) const noexcept override {
         fill_with(area, CanvasT::Traits::from_ink(ink));
     }
 
+    /** @brief Fills a rounded rectangle with the role's resolved pixel. */
     void fill_rounded(base::RectI area, canvas::ColorRole role,
                       const CornerRadius& radius) const noexcept override {
         rounded_with(area, radius, pixel(role));
     }
 
+    /** @brief Fills a rounded rectangle with a raw ink folded through the traits. */
     void fill_rounded(base::RectI area, canvas::Ink ink,
                       const CornerRadius& radius) const noexcept override {
         rounded_with(area, radius, CanvasT::Traits::from_ink(ink));
     }
 
+    /** @brief Pastes a rectangle of XRGB8888 words, each word its own ink. */
     void draw_image(base::PointI at, const std::uint32_t* words, int width, int height,
                     std::size_t stride_words) const noexcept override {
         // Content imagery, not a role: each source word is its own ink, and
@@ -113,30 +128,36 @@ class CanvasPainter final : public Painter {
         }
     }
 
+    /** @brief Blits a 1bpp bitmap in the role's pixel as scale x scale blocks. */
     void draw_bitmap(base::PointI at, const draw::MonoBitmap& source, canvas::ColorRole role,
                      int scale) const noexcept override {
         bitmap_with(at, source, pixel(role), scale);
     }
 
+    /** @brief Blits a 1bpp bitmap in a raw ink as scale x scale blocks. */
     void draw_bitmap(base::PointI at, const draw::MonoBitmap& source, canvas::Ink ink,
                      int scale) const noexcept override {
         bitmap_with(at, source, CanvasT::Traits::from_ink(ink), scale);
     }
 
+    /** @brief Paints one pixel in the role's resolved pixel. */
     void plot(base::PointI at, canvas::ColorRole role) const noexcept override {
         plot_with(at, pixel(role));
     }
 
+    /** @brief Paints one pixel in a raw ink folded through the canvas traits. */
     void plot(base::PointI at, canvas::Ink ink) const noexcept override {
         plot_with(at, CanvasT::Traits::from_ink(ink));
     }
 
   private:
-    /// The one stroke per verb, in the target's own pixel: both public
-    /// lanes -- the theme's precomputed table and the raw-ink traits fold --
-    /// converge here, so the clipping and Pen work lives exactly once.
-    /// Same stance as Pen toward out-of-bounds: a stroke outside the
-    /// window vanishes silently, stroke algorithms never check bounds.
+    /**
+     * The one stroke per verb, in the target's own pixel: both public
+     * lanes -- the theme's precomputed table and the raw-ink traits fold --
+     * converge here, so the clipping and Pen work lives exactly once.
+     * Same stance as Pen toward out-of-bounds: a stroke outside the
+     * window vanishes silently, stroke algorithms never check bounds.
+     */
     void fill_with(base::RectI area, Pixel px) const noexcept {
         const base::RectI visible = base::intersect(area, window_);
         if (visible.is_empty()) {
@@ -229,12 +250,14 @@ class CanvasPainter final : public Painter {
         }
     }
 
-    /// Resolves the seven roles into the target's pixels once per painter.
-    /// The Ink-to-pixel step is the canvas's traits table, so the rule that
-    /// used to live here as mono_ink now belongs to whatever format the canvas
-    /// was instantiated with. A new role without a theme entry falls back to
-    /// Foreground through Theme::ink, which keeps the table total while the
-    /// switch warns.
+    /**
+     * Resolves the seven roles into the target's pixels once per painter.
+     * The Ink-to-pixel step is the canvas's traits table, so the rule that
+     * used to live here as mono_ink now belongs to whatever format the canvas
+     * was instantiated with. A new role without a theme entry falls back to
+     * Foreground through Theme::ink, which keeps the table total while the
+     * switch warns.
+     */
     void resolve(const Theme& theme) noexcept {
         for (std::size_t i = 0; i < canvas::kColorRoleCount; ++i) {
             const auto role = static_cast<canvas::ColorRole>(i);

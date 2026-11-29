@@ -1,3 +1,9 @@
+/**
+ * @file box.hpp
+ * @brief The stacking containers: HBox rows and VBox columns, invisible
+ * widgets whose layout() arranges their children.
+ */
+
 #pragma once
 
 #include <cstdint>
@@ -24,15 +30,17 @@ namespace visor::ui {
  */
 class HBox : public Widget {
   public:
+    /** @brief Bounds the row; the arrangement itself starts at layout(). */
     explicit HBox(base::RectI bounds) noexcept;
 
-    /// The gap between consecutive children, in pixels along the main axis.
+    /** @brief The gap between consecutive children, in pixels along the main axis. */
     void set_spacing(int spacing) noexcept;
 
-    /// Arranges the children along the row. See the class comment for when.
+    /** @brief Arranges the children along the row. See the class comment for when. */
     void layout() noexcept;
 
   protected:
+    /** @brief Paints nothing; a box only arranges children. */
     void on_draw([[maybe_unused]] const Painter& painter) const noexcept override {}
 
   private:
@@ -47,15 +55,17 @@ class HBox : public Widget {
  */
 class VBox : public Widget {
   public:
+    /** @brief Bounds the column; the arrangement itself starts at layout(). */
     explicit VBox(base::RectI bounds) noexcept;
 
-    /// The gap between consecutive children, in pixels along the main axis.
+    /** @brief The gap between consecutive children, in pixels along the main axis. */
     void set_spacing(int spacing) noexcept;
 
-    /// Arranges the children along the column. See HBox for when.
+    /** @brief Arranges the children along the column. See HBox for when. */
     void layout() noexcept;
 
   protected:
+    /** @brief Paints nothing; a box only arranges children. */
     void on_draw([[maybe_unused]] const Painter& painter) const noexcept override {}
 
   private:

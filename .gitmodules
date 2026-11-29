@@ -1,0 +1,6 @@
+[submodule "third_party/base/zlib"]
+	path = third_party/base/zlib
+	url = https://github.com/madler/zlib
+[submodule "third_party/image/libpng"]
+	path = third_party/image/libpng
+	url = https://github.com/pnggroup/libpng

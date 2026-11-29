@@ -1,3 +1,9 @@
+/**
+ * @file wayland_window_host.hpp
+ * @brief The Wayland window host: a real compositor window carrying the
+ * host table's entries.
+ */
+
 #pragma once
 
 #include "visor/base/containers/ring_queue.hpp"
@@ -32,7 +38,7 @@ namespace visor::host::wayland {
 
 /**
  * @brief The second real host: a Wayland window carrying the table's three
- *        entries, the X11 window host's own stance on a new protocol.
+ * entries, the X11 window host's own stance on a new protocol.
  *
  * open() connects a display, builds a canvas-sized xdg toplevel and returns a
  * host whose table talks to it. The pixel half works like the X11 one: flush
@@ -61,14 +67,16 @@ namespace visor::host::wayland {
  */
 class WaylandWindowHost {
   public:
-    /// Submissions beyond the first wait for a release word, so a compositor
-    /// that holds both buffers back cannot make the flush path reenter.
+    /**
+     * Submissions beyond the first wait for a release word, so a compositor
+     * that holds both buffers back cannot make the flush path reenter.
+     */
     static constexpr std::size_t kFeedCapacity = 16;
 
     /**
      * @brief Connects a display and creates the window. display_name is the
-     *        socket to connect to; nullptr reads the environment's
-     *        WAYLAND_DISPLAY, the same default wl_display_connect honors.
+     * socket to connect to; nullptr reads the environment's
+     * WAYLAND_DISPLAY, the same default wl_display_connect honors.
      *
      * scale blows the picture up at the last step: each canvas pixel lands as
      * a scale-by-scale block in the shared-memory buffer, so an OLED-sized
@@ -77,60 +85,133 @@ class WaylandWindowHost {
      * scale below 1 returns the empty optional, same as a missing display.
      * format is the wire format the window accepts; a region in any other
      * format is refused and counted, the offscreen host's own line.
+     *
+     * @return The connected host, or empty when the display is missing or
+     * the scale is below 1.
      */
     [[nodiscard]] static std::optional<WaylandWindowHost>
     open(const char* display_name, int width, int height, int scale = 1,
          PixelFormat format = PixelFormat::Mono1) noexcept;
 
+    /** @brief Releases the window, the buffers and the connection. */
     ~WaylandWindowHost();
+
+    /**
+     * @brief Takes over another host's connection; the listener wiring
+     * re-binds to this address.
+     */
     WaylandWindowHost(WaylandWindowHost&& other) noexcept;
+
+    /**
+     * @brief Takes over another host's connection, releasing this one's
+     * first.
+     * @return This host, after the takeover.
+     */
     WaylandWindowHost& operator=(WaylandWindowHost&& other) noexcept;
+
+    /** @brief Copying is deleted: the host owns a live connection. */
     WaylandWindowHost(const WaylandWindowHost&) = delete;
+
+    /** @brief Copy assignment is deleted: the host owns a live connection. */
     WaylandWindowHost& operator=(const WaylandWindowHost&) = delete;
 
-    /// The table a canvas submits to; handing this to the core is all a host
-    /// is. The table carries this object's address as its context, so a table
-    /// taken before a move strands that address: take the table again after
-    /// moving the host, or do not move it while a table is in use.
+    /**
+     * @brief The table a canvas submits to; handing this to the core is all a host
+     * is. The table carries this object's address as its context, so a table
+     * taken before a move strands that address: take the table again after
+     * moving the host, or do not move it while a table is in use.
+     * @return The host table, with this object as its context.
+     */
     [[nodiscard]] HostTable table() noexcept;
 
-    /// The compositor's close word arrived: the loop's cue to leave.
+    /**
+     * @brief Whether the compositor's close word arrived.
+     * The compositor's close word arrived: the loop's cue to leave.
+     * @return True once the close word arrived; false until then.
+     */
     [[nodiscard]] bool close_requested() const noexcept;
 
-    /// Successful region submissions, full frames included.
+    /**
+     * @brief Successful region submissions, full frames included.
+     * @return The count of accepted regions since open().
+     */
     [[nodiscard]] int flush_count() const noexcept;
 
-    /// Refused submissions: wrong format, null pixels, an empty region, or a
-    /// rectangle leaving the window. Same refusal line as the offscreen host.
+    /**
+     * @brief Refused submissions since open().
+     * Refused submissions: wrong format, null pixels, an empty region, or a
+     * rectangle leaving the window. Same refusal line as the offscreen host.
+     * @return The count of refused regions.
+     */
     [[nodiscard]] int rejected_count() const noexcept;
 
-    /// Events the feed refused since construction. A full feed drops the
-    /// newcomer and counts it, the fake session's own line.
+    /**
+     * @brief Events the feed refused since construction. A full feed drops the
+     * newcomer and counts it, the fake session's own line.
+     * @return The count of dropped events.
+     */
     [[nodiscard]] int dropped_event_count() const noexcept;
 
-    /// The words of the window-sized buffer the last flush filled, XRGB8888
-    /// packing. Wayland offers no readback from the compositor, so judgments
-    /// that need pixels read what the host itself wrote.
+    /**
+     * @brief The host's own health: ok until a dispatch fails, then disconnected.
+     * From then on poll keeps answering silence and submissions are refused,
+     * so a caller can still close down in its own words.
+     * @return Ok until a dispatch fails, then Disconnected.
+     */
+    [[nodiscard]] HostStatus status() const noexcept;
+
+    /**
+     * @brief The display's errno view of the failure (EPIPE for a closed link), 0
+     * before any.
+     * @return The errno of the last failure; 0 before any.
+     */
+    [[nodiscard]] std::uint32_t last_error() const noexcept;
+
+    /**
+     * @brief Dispatch failures recorded since open().
+     * @return The count of recorded failures.
+     */
+    [[nodiscard]] int error_count() const noexcept;
+
+    /**
+     * @brief The words of the window-sized buffer the last flush filled, XRGB8888
+     * packing. Wayland offers no readback from the compositor, so judgments
+     * that need pixels read what the host itself wrote.
+     * @return The buffer's first word; window_stride_words() gives the row
+     * hop.
+     */
     [[nodiscard]] const std::uint32_t* submitted_words() const noexcept;
 
-    /// The row stride of submitted_words(), in words, for judgments walking
-    /// the buffer.
+    /**
+     * @brief The row stride of submitted_words(), in words, for judgments walking
+     * the buffer.
+     * @return The stride in 32-bit words.
+     */
     [[nodiscard]] std::size_t window_stride_words() const noexcept;
 
-    /// The display connection, for judgments that watch the protocol's own
-    /// words (a frame callback, say) on the live link.
+    /**
+     * @brief The display connection, for protocol-watching judgments.
+     * The display connection, for judgments that watch the protocol's own
+     * words (a frame callback, say) on the live link.
+     * @return The connected display.
+     */
     [[nodiscard]] wl_display* display() const noexcept;
 
-    /// The surface, for judgments that hang their own callbacks on it.
+    /**
+     * @brief The surface, for judgments that hang their own callbacks on it.
+     * @return The window's surface.
+     */
     [[nodiscard]] wl_surface* surface() const noexcept;
 
   private:
     WaylandWindowHost() = default;
 
-    /// Owns the protocol's C listener tables and the callbacks they name. It
-    /// lives only in the implementation, where the protocol headers are
-    /// visible; the class grants it access because every listener is this
-    /// host's own wiring, not an outsider.
+    /**
+     * Owns the protocol's C listener tables and the callbacks they name. It
+     * lives only in the implementation, where the protocol headers are
+     * visible; the class grants it access because every listener is this
+     * host's own wiring, not an outsider.
+     */
     struct Wiring;
     friend struct Wiring;
 
@@ -140,16 +221,20 @@ class WaylandWindowHost {
     void handle_flush(const FlushRegion& region) noexcept;
     bool poll_one(Event& out) noexcept;
     void paint_shadow(const FlushRegion& region) noexcept;
-    /// Expands one shadow area into the free shared-memory buffer and commits
-    /// it; returns false when no buffer ever comes back.
+    /**
+     * Expands one shadow area into the free shared-memory buffer and commits
+     * it; returns false when no buffer ever comes back.
+     */
     bool put_region(base::RectI area) noexcept;
     [[nodiscard]] std::uint32_t canvas_pixel_word(const std::uint8_t* row,
                                                   std::size_t x) const noexcept;
     void release() noexcept;
 
-    /// Re-adds every protocol listener with this address as its data, the
-    /// move half's own repair: proxies carry the address of the object they
-    /// were born in, and a moved host must answer on its new one.
+    /**
+     * Re-adds every protocol listener with this address as its data, the
+     * move half's own repair: proxies carry the address of the object they
+     * were born in, and a moved host must answer on its new one.
+     */
     void rewire() noexcept;
 
     struct Buffer {
@@ -185,13 +270,18 @@ class WaylandWindowHost {
     int pending_wheel_dy_ = 0;
     bool configured_ = false; // the compositor answered the first configure
     bool close_requested_ = false;
-    /// Bumped by every paint_shadow; a buffer whose epoch lags carries a
-    /// stale image and must be repainted whole. Zero means "never met the
-    /// shadow", which the first epoch (one) never equals.
+    /**
+     * Bumped by every paint_shadow; a buffer whose epoch lags carries a
+     * stale image and must be repainted whole. Zero means "never met the
+     * shadow", which the first epoch (one) never equals.
+     */
     std::uint64_t shadow_epoch_ = 1;
     int flush_count_ = 0;
     int rejected_count_ = 0;
     int dropped_event_count_ = 0;
+    HostStatus status_ = HostStatus::Ok;
+    std::uint32_t last_error_ = 0;
+    int error_count_ = 0;
     const std::uint32_t* submitted_ = nullptr;
     base::container::RingQueue<Event, kFeedCapacity> feed_{};
     std::vector<std::uint8_t> shadow_;    // the screen's memory, format_ packing

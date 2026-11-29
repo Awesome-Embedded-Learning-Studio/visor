@@ -1,3 +1,8 @@
+/**
+ * @file utf8.hpp
+ * @brief UTF-8 decoding: one code point at a time from a string view.
+ */
+
 #pragma once
 
 #include <cstddef>
@@ -7,15 +12,20 @@
 
 namespace visor::base::text {
 
-/// What a malformed sequence decodes to: visible damage instead of silently
-/// reparsed bytes. Text consumers render or skip it like any other code point
-/// their font has no glyph for.
+/**
+ * What a malformed sequence decodes to: visible damage instead of silently
+ * reparsed bytes. Text consumers render or skip it like any other code point
+ * their font has no glyph for.
+ */
 inline constexpr std::uint32_t kReplacementCodePoint = 0xfffd;
 
 /**
  * @brief   Decodes the next UTF-8 code point, advancing pos past its bytes.
  * @note    nullopt means the end of the string, and only that: a malformed
- *          sequence is data, reported as the replacement code point.
+ * sequence is data, reported as the replacement code point.
+ *
+ * @return  The decoded code point, the replacement code point for a
+ * malformed sequence, or nullopt at the end.
  *
  * Accepted are the well-formed sequences of the Unicode range: ASCII, the
  * two-to-four-byte forms that reject overlong encodings through their lead

@@ -7,8 +7,10 @@
 
 namespace {
 
-/// A policy that does not count by one: it proves IdSession forwards rather
-/// than owning the progression.
+/**
+ * A policy that does not count by one: it proves IdSession forwards rather
+ * than owning the progression.
+ */
 struct TensGenerator {
     std::uint32_t current = 10;
 
@@ -18,7 +20,7 @@ struct TensGenerator {
     }
 };
 
-/// A policy with a constructor argument, forwarded by IdSession.
+/** A policy with a constructor argument, forwarded by IdSession. */
 struct StepGenerator {
     std::uint32_t current;
 

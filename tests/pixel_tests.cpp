@@ -9,6 +9,7 @@
 #include "visor/base/geometry/rect.hpp"
 #include "visor/base/geometry/size.hpp"
 #include "visor/bindings/display.hpp"
+#include "visor/bindings/host.hpp"
 #include "visor/bindings/offscreen/offscreen_host.hpp"
 #include "visor/canvas/canvas.hpp"
 #include "visor/canvas/color.hpp"
@@ -39,12 +40,14 @@ constexpr SizeI kPanel{.w = 16, .h = 8};
 const RectI kFrameBounds{.pos = PointI{0, 0}, .size = kFrame};
 const RectI kPanelBounds{.pos = PointI{0, 0}, .size = kPanel};
 
-/// The iris blue the color preset names, in each format's own pixel.
+/** The iris blue the color preset names, in each format's own pixel. */
 constexpr std::uint32_t kIrisRgb = 0x004a62c8;
 constexpr std::uint16_t kIrisRgb565 = 0x4b19;
 
-/// A canvas with no format argument is still the mono canvas: the default
-/// parameter is what kept every pre-color call site compiling untouched.
+/**
+ * A canvas with no format argument is still the mono canvas: the default
+ * parameter is what kept every pre-color call site compiling untouched.
+ */
 void the_default_format_is_mono() {
     using Mono = Canvas<kFrame>;
     static_assert(std::is_same_v<Mono::Pixel, bool>);
@@ -58,8 +61,10 @@ void the_default_format_is_mono() {
     VISOR_CHECK_EQ(frame.get(PointI{0, 0}), false);
 }
 
-/// RGB565: two bytes a pixel, low byte first, and the Ink mapping keeps five,
-/// six and five bits of the three channels.
+/**
+ * RGB565: two bytes a pixel, low byte first, and the Ink mapping keeps five,
+ * six and five bits of the three channels.
+ */
 void rgb565_pixels() {
     using Color = Canvas<kFrame, Rgb565Traits>;
     static_assert(std::is_same_v<Color::Pixel, std::uint16_t>);
@@ -106,7 +111,7 @@ void rgb565_pixels() {
     }
 }
 
-/// XRGB8888: four bytes a pixel, the alpha byte forced opaque, low byte first.
+/** XRGB8888: four bytes a pixel, the alpha byte forced opaque, low byte first. */
 void xrgb8888_pixels() {
     using Wide = Canvas<SizeI{.w = 4, .h = 1}, Xrgb8888Traits>;
     static_assert(std::is_same_v<Wide::Pixel, std::uint32_t>);
@@ -124,8 +129,10 @@ void xrgb8888_pixels() {
     VISOR_CHECK_EQ(frame.get(PointI{1, 0}), std::uint32_t{0});
 }
 
-/// The conversion matrix: 565 to 8888 widens by bit replication, and every one
-/// of the 65536 narrow pixels survives the round trip unchanged.
+/**
+ * The conversion matrix: 565 to 8888 widens by bit replication, and every one
+ * of the 65536 narrow pixels survives the round trip unchanged.
+ */
 void format_conversions() {
     using visor::canvas::rgb565_to_xrgb8888;
     using visor::canvas::xrgb8888_to_rgb565;
@@ -147,8 +154,10 @@ void format_conversions() {
     VISOR_CHECK_EQ(xrgb8888_to_rgb565(0xff112233), xrgb8888_to_rgb565(0xff172033));
 }
 
-/// A painter over a color canvas keeps every role's own value, because the
-/// format has the room for the grays mono folds away.
+/**
+ * A painter over a color canvas keeps every role's own value, because the
+ * format has the room for the grays mono folds away.
+ */
 void painter_in_color() {
     using Panel = Canvas<kPanel, Rgb565Traits>;
     Panel panel;
@@ -173,8 +182,10 @@ void painter_in_color() {
     VISOR_CHECK(muted != disabled);
 }
 
-/// The pen verbs in color: a single plot and a rounded fill both write the
-/// role's own pixel, and the corner discs still decide which pixels exist.
+/**
+ * The pen verbs in color: a single plot and a rounded fill both write the
+ * role's own pixel, and the corner discs still decide which pixels exist.
+ */
 void strokes_in_color() {
     using Panel = Canvas<kPanel, Rgb565Traits>;
     Panel panel;
@@ -200,8 +211,10 @@ void strokes_in_color() {
     VISOR_CHECK_EQ(panel.get(PointI{0, 0}), dark);   // inside it, the same r x r zone
 }
 
-/// The theme switch in color: the same control, a new scheme, every pixel of the
-/// accent face takes the new role value without the control changing a line.
+/**
+ * The theme switch in color: the same control, a new scheme, every pixel of the
+ * accent face takes the new role value without the control changing a line.
+ */
 void theme_switch_in_color() {
     using Panel = Canvas<kPanel, Rgb565Traits>;
     Panel panel;
@@ -217,9 +230,11 @@ void theme_switch_in_color() {
     VISOR_CHECK_EQ(panel.get(PointI{0, 0}), kIrisRgb565);
 }
 
-/// A color theme on a mono canvas folds through the Mono1 rule: the ground is
-/// pure black so the picture keeps its polarity, and every other role is lit.
-/// This is why mono targets keep the mono presets.
+/**
+ * A color theme on a mono canvas folds through the Mono1 rule: the ground is
+ * pure black so the picture keeps its polarity, and every other role is lit.
+ * This is why mono targets keep the mono presets.
+ */
 void color_theme_on_mono() {
     Canvas<kPanel> mono;
     const visor::ui::CanvasPainter painter{mono, visor::ui::kColorTheme};
@@ -231,8 +246,10 @@ void color_theme_on_mono() {
     VISOR_CHECK_EQ(mono.get(PointI{2, 2}), false);
 }
 
-/// A 1bpp glyph sprayed in a color role: lit source pixels become the role's
-/// pixel, dark ones paint nothing.
+/**
+ * A 1bpp glyph sprayed in a color role: lit source pixels become the role's
+ * pixel, dark ones paint nothing.
+ */
 void bitmap_tinted_by_role() {
     using Panel = Canvas<kPanel, Rgb565Traits>;
     Panel panel;
@@ -257,13 +274,15 @@ void bitmap_tinted_by_role() {
     VISOR_CHECK_EQ(scaled.get(PointI{2, 0}), Rgb565Traits::from_ink(Ink::black()));
 }
 
-/// The host side: a color double receives the region in its own format, reads
-/// the pixel back, and refuses a region in a format it does not speak.
+/**
+ * The host side: a color double receives the region in its own format, reads
+ * the pixel back, and refuses a region in a format it does not speak.
+ */
 void host_receives_color() {
     OffscreenHost screen{kFrame.w, kFrame.h, PixelFormat::RGB565};
     Canvas<kFrame, Rgb565Traits> frame;
     VISOR_CHECK(frame.set(PointI{1, 0}, kIrisRgb565));
-    VISOR_CHECK(screen.table().submit_frame(frame));
+    VISOR_CHECK(visor::host::submit_frame(screen.table(), frame));
     VISOR_CHECK_EQ(screen.flush_count(), 1);
     VISOR_CHECK_EQ(screen.get_pixel(PointI{1, 0}), std::uint32_t{kIrisRgb565});
     VISOR_CHECK_EQ(screen.get_pixel(PointI{0, 0}), std::uint32_t{0});
@@ -273,13 +292,15 @@ void host_receives_color() {
 
     // The same region to a mono host is refused and counted, not misread.
     OffscreenHost mono_screen{kFrame.w, kFrame.h};
-    VISOR_CHECK(mono_screen.table().submit_frame(frame));
+    VISOR_CHECK(visor::host::submit_frame(mono_screen.table(), frame));
     VISOR_CHECK_EQ(mono_screen.rejected_count(), 1);
     VISOR_CHECK_EQ(mono_screen.flush_count(), 0);
 }
 
-/// The render seam threads the canvas's wire format through to the host, so a
-/// color buffer lands in a color host without anyone naming the format twice.
+/**
+ * The render seam threads the canvas's wire format through to the host, so a
+ * color buffer lands in a color host without anyone naming the format twice.
+ */
 void render_window_submits_the_canvas_format() {
     Canvas<kFrame, Rgb565Traits> buffer;
     OffscreenHost display{kFrame.w, kFrame.h, PixelFormat::RGB565};
@@ -294,7 +315,7 @@ void render_window_submits_the_canvas_format() {
     VISOR_CHECK_EQ(display.get_pixel(PointI{7, 1}), std::uint32_t{kIrisRgb565});
 }
 
-/// The color preset the whole desktop recolors from, one role at a time.
+/** The color preset the whole desktop recolors from, one role at a time. */
 void color_preset_roles() {
     const visor::ui::Theme& preset = visor::ui::kColorTheme;
     VISOR_CHECK_EQ(preset.background, Ink::black());

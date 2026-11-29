@@ -1,3 +1,9 @@
+/**
+ * @file pixel_traits.hpp
+ * @brief The per-format pixel traits a canvas is parameterized on, plus the
+ * mono bit-position formula.
+ */
+
 #pragma once
 
 #include "visor/base/bit_ops/bitmask.hpp"
@@ -14,8 +20,11 @@ namespace visor::canvas {
 // that knows each format's bit layout.
 // NOLINTBEGIN(bugprone-signed-bitwise)
 
-/// @brief Pixel x's bit position inside its byte, MSB first: pixel 0 rides the top
-///        bit. The one home of the mono packing formula; hosts decode with it too.
+/**
+ * @brief Pixel x's bit position inside its byte, MSB first: pixel 0 rides the top
+ * bit. The one home of the mono packing formula; hosts decode with it too.
+ * @return The bit index within the byte, where 7 is the top bit.
+ */
 constexpr std::uint8_t pixel_bit_position(std::size_t x) noexcept {
     return static_cast<std::uint8_t>(7 - (x % 8));
 }
@@ -37,32 +46,41 @@ constexpr std::uint8_t pixel_bit_position(std::size_t x) noexcept {
 struct Mono1Traits {
     using Pixel = bool;
 
-    /// Bytes per row: the packed width, tail byte included.
+    /**
+     * @brief Bytes per row: the packed width, tail byte included.
+     * @return The packed row size in bytes.
+     */
     [[nodiscard]] static constexpr std::size_t bytes_per_row(std::size_t width) noexcept {
         return (width + 7) / 8;
     }
 
-    /// Ink to pixel: any non-black RGB is ink. The rule the mono themes rely on,
-    /// and the reason a color theme on a mono target has no grays: Muted and
-    /// Disabled land lit like everything else that is not pure black.
+    /**
+     * @brief Ink to pixel: any non-black RGB is ink. The rule the mono themes
+     * rely on, and the reason a color theme on a mono target has no grays:
+     * Muted and Disabled land lit like everything else that is not pure black.
+     * @return True when the ink carries any color at all, false for pure black.
+     */
     [[nodiscard]] static constexpr Pixel from_ink(Ink ink) noexcept {
         return (ink.argb & 0x00ffffffU) != 0;
     }
 
-    /// Writes one pixel into a row that starts at this row's first byte.
+    /** @brief Writes one pixel into a row that starts at this row's first byte. */
     static constexpr void store(std::uint8_t* row, std::size_t x, Pixel value) noexcept {
         base::bit::BitMask<std::uint8_t> word{row[x / 8]};
         word.deposit(base::bit::bit_at(pixel_bit_position(x)), value ? 1 : 0);
         row[x / 8] = word.raw;
     }
 
-    /// Reads one pixel out of a row that starts at this row's first byte.
+    /**
+     * @brief Reads one pixel out of a row that starts at this row's first byte.
+     * @return The pixel's lit state.
+     */
     [[nodiscard]] static constexpr Pixel load(const std::uint8_t* row, std::size_t x) noexcept {
         const base::bit::BitMask<std::uint8_t> word{row[x / 8]};
         return word.has(base::bit::mask_bit<std::uint8_t>(pixel_bit_position(x)));
     }
 
-    /// Fills every pixel; the padding bits past the last pixel stay zero.
+    /** @brief Fills every pixel; the padding bits past the last pixel stay zero. */
     static constexpr void fill(std::uint8_t* rows, std::size_t width, std::size_t height,
                                Pixel value) noexcept {
         const std::size_t stride = bytes_per_row(width);
@@ -99,14 +117,21 @@ struct Mono1Traits {
 struct Rgb565Traits {
     using Pixel = std::uint16_t;
 
-    /// Bytes per row: two per pixel.
+    /**
+     * @brief Bytes per row: two per pixel.
+     * @return The exact row size, width times two.
+     */
     [[nodiscard]] static constexpr std::size_t bytes_per_row(std::size_t width) noexcept {
         return width * 2;
     }
 
     // The channel masks below are word arithmetic on unsigned values; the shift
     // counts are plain ints, which the signed-bitwise check reads as operands.
-    /// Ink to pixel: keep the top bits of each channel, drop alpha and low bits.
+    /**
+     * @brief Ink to pixel: keep the top bits of each channel, drop alpha and
+     * low bits.
+     * @return The 16-bit pixel with each channel narrowed to its top bits.
+     */
     [[nodiscard]] static constexpr Pixel from_ink(Ink ink) noexcept {
         const std::uint32_t red = (ink.argb >> 16) & 0xffU;
         const std::uint32_t green = (ink.argb >> 8) & 0xffU;
@@ -114,18 +139,21 @@ struct Rgb565Traits {
         return static_cast<Pixel>(((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3));
     }
 
-    /// Writes one pixel, low byte first.
+    /** @brief Writes one pixel, low byte first. */
     static constexpr void store(std::uint8_t* row, std::size_t x, Pixel value) noexcept {
         row[x * 2] = static_cast<std::uint8_t>(value & 0xffU);
         row[(x * 2) + 1] = static_cast<std::uint8_t>(value >> 8);
     }
 
-    /// Reads one pixel, low byte first.
+    /**
+     * @brief Reads one pixel, low byte first.
+     * @return The 16-bit pixel read little endian.
+     */
     [[nodiscard]] static constexpr Pixel load(const std::uint8_t* row, std::size_t x) noexcept {
         return static_cast<Pixel>(row[x * 2] | (static_cast<std::uint16_t>(row[(x * 2) + 1]) << 8));
     }
 
-    /// Fills every pixel; no padding exists, the stride is exact.
+    /** @brief Fills every pixel; no padding exists, the stride is exact. */
     static constexpr void fill(std::uint8_t* rows, std::size_t width, std::size_t height,
                                Pixel value) noexcept {
         const std::size_t stride = bytes_per_row(width);
@@ -148,17 +176,23 @@ struct Rgb565Traits {
 struct Xrgb8888Traits {
     using Pixel = std::uint32_t;
 
-    /// Bytes per row: four per pixel.
+    /**
+     * @brief Bytes per row: four per pixel.
+     * @return The exact row size, width times four.
+     */
     [[nodiscard]] static constexpr std::size_t bytes_per_row(std::size_t width) noexcept {
         return width * 4;
     }
 
-    /// Ink to pixel: the same word, alpha forced opaque.
+    /**
+     * @brief Ink to pixel: the same word, alpha forced opaque.
+     * @return The ink's word with the alpha byte set to opaque.
+     */
     [[nodiscard]] static constexpr Pixel from_ink(Ink ink) noexcept {
         return ink.argb | 0xff000000U;
     }
 
-    /// Writes one pixel, low byte first.
+    /** @brief Writes one pixel, low byte first. */
     static constexpr void store(std::uint8_t* row, std::size_t x, Pixel value) noexcept {
         std::uint8_t* pixel = row + (x * 4);
         pixel[0] = static_cast<std::uint8_t>(value & 0xffU);
@@ -167,14 +201,17 @@ struct Xrgb8888Traits {
         pixel[3] = static_cast<std::uint8_t>((value >> 24) & 0xffU);
     }
 
-    /// Reads one pixel, low byte first.
+    /**
+     * @brief Reads one pixel, low byte first.
+     * @return The 32-bit pixel read little endian.
+     */
     [[nodiscard]] static constexpr Pixel load(const std::uint8_t* row, std::size_t x) noexcept {
         const std::uint8_t* pixel = row + (x * 4);
         return static_cast<Pixel>(pixel[0]) | (static_cast<Pixel>(pixel[1]) << 8) |
                (static_cast<Pixel>(pixel[2]) << 16) | (static_cast<Pixel>(pixel[3]) << 24);
     }
 
-    /// Fills every pixel; no padding exists, the stride is exact.
+    /** @brief Fills every pixel; no padding exists, the stride is exact. */
     static constexpr void fill(std::uint8_t* rows, std::size_t width, std::size_t height,
                                Pixel value) noexcept {
         const std::size_t stride = bytes_per_row(width);

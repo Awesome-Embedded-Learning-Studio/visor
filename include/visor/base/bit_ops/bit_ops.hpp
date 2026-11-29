@@ -25,44 +25,58 @@ namespace visor::base::bit {
 // here is the promotion's doing, not an oversight to repair.
 // NOLINTBEGIN(bugprone-signed-bitwise)
 
-/// @brief Low nibble of any integer: the least significant 4 bits.
-/// @since 0.1.0
-/// @ingroup base_bit_ops
+/**
+ * @brief Low nibble of any integer: the least significant 4 bits.
+ * @return The masked value, in the range 0..15.
+ * @since 0.1.0
+ * @ingroup base_bit_ops
+ */
 template <typename T>
 constexpr T low_nibble(T value) {
     return value & 0xF;
 }
 
-/// @brief High nibble of any integer: bits 7..4.
-/// @since 0.1.0
-/// @ingroup base_bit_ops
+/**
+ * @brief High nibble of any integer: bits 7..4.
+ * @return The shifted-down nibble, in the range 0..15.
+ * @since 0.1.0
+ * @ingroup base_bit_ops
+ */
 template <typename T>
 constexpr T high_nibble(T value) {
     return (value >> 4) & 0xF;
 }
 
-/// @brief Low byte of any integer: the least significant 8 bits.
-/// @since 0.1.0
-/// @ingroup base_bit_ops
+/**
+ * @brief Low byte of any integer: the least significant 8 bits.
+ * @return The masked value, in the range 0..255.
+ * @since 0.1.0
+ * @ingroup base_bit_ops
+ */
 template <typename T>
 constexpr T low_byte(T value) {
     return value & 0xFF;
 }
 
-/// @brief High byte of any integer: bits 15..8.
-/// @since 0.1.0
-/// @ingroup base_bit_ops
+/**
+ * @brief High byte of any integer: bits 15..8.
+ * @return The shifted-down byte, in the range 0..255.
+ * @since 0.1.0
+ * @ingroup base_bit_ops
+ */
 template <typename T>
 constexpr T high_byte(T value) {
     return (value >> 8) & 0xFF;
 }
 
-/// @brief The nibble starting at a given bit position.
-/// @param[in] value   Integer to slice.
-/// @param[in] shift   Starting bit (0, 4, 8, ...).
-/// @return  Four bits of value beginning at shift.
-/// @since 0.1.0
-/// @ingroup base_bit_ops
+/**
+ * @brief The nibble starting at a given bit position.
+ * @param[in] value   Integer to slice.
+ * @param[in] shift   Starting bit (0, 4, 8, ...).
+ * @return  Four bits of value beginning at shift.
+ * @since 0.1.0
+ * @ingroup base_bit_ops
+ */
 template <typename T>
 constexpr T nibble_at(T value, std::uint8_t shift) {
     return (value >> shift) & 0xF;

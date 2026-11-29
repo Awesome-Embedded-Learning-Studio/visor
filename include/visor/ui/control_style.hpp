@@ -1,3 +1,9 @@
+/**
+ * @file control_style.hpp
+ * @brief Shared painting helpers for control chrome; the rounded outline
+ * fill and its corner inset live here.
+ */
+
 #pragma once
 
 #include <cstdint>
@@ -9,7 +15,7 @@
 
 namespace visor::ui {
 
-/// The inner edge of a one-pixel rounded outline follows a smaller radius.
+/** The inner edge of a one-pixel rounded outline follows a smaller radius. */
 [[nodiscard]] constexpr CornerRadius inset_corners(CornerRadius corners) noexcept {
     const auto shrink = [](std::uint8_t radius) {
         return static_cast<std::uint8_t>(radius > 0 ? radius - 1 : 0);
@@ -22,7 +28,7 @@ namespace visor::ui {
     };
 }
 
-/// Fills a rounded outline: the outer shape in edge, the inner hole in ground.
+/** @brief Fills a rounded outline: the outer shape in edge, the inner hole in ground. */
 inline void paint_outline(const Painter& painter, base::RectI area, canvas::ColorRole edge,
                           canvas::ColorRole ground, CornerRadius corners = {}) noexcept {
     painter.fill_rounded(area, edge, corners);

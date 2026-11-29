@@ -30,7 +30,7 @@ namespace visor::base::bit {
  * @brief   Where a bit field lives inside a word: lowest bit and width.
  *
  * @note    Field values shift up by low on deposit and back down by low on
- *          extract, so the pair is its own inverse.
+ * extract, so the pair is its own inverse.
  * @since   0.1.0
  * @ingroup base_bit_ops
  */
@@ -43,8 +43,8 @@ struct BitRange {
  * @brief   One unsigned word with the named-bit vocabulary on top.
  *
  * @note    raw is the whole storage and stays the width of T in every
- *          compiling world, so an array of these is byte-compatible
- *          with the hardware view of the same table.
+ * compiling world, so an array of these is byte-compatible
+ * with the hardware view of the same table.
  * @since   0.1.0
  * @ingroup base_bit_ops
  */
@@ -54,6 +54,7 @@ struct BitMask {
 
     T raw = 0;
 
+    /** @brief A zero word: every bit starts clear. */
     constexpr BitMask() = default;
 
     /**
@@ -109,9 +110,9 @@ struct BitMask {
      *
      * @param[in] range   Field location inside the word.
      * @param[in] value   Right-justified field value; bits beyond the
-     *                    width are dropped.
+     * width are dropped.
      * @note    Neighbouring fields and flag bits outside the span
-     *          keep their values.
+     * keep their values.
      * @since   0.1.0
      * @ingroup base_bit_ops
      */
@@ -139,10 +140,10 @@ struct BitMask {
  * @brief   Single-bit mask at a position.
  *
  * @param[in] position   Bit index, zero-based from the least
- *                       significant bit.
+ * significant bit.
  * @return  A mask with exactly that bit set.
  * @note    The template parameter is the raw word type, not a
- *          BitMask alias.
+ * BitMask alias.
  * @since   0.1.0
  * @ingroup base_bit_ops
  */
@@ -167,6 +168,7 @@ constexpr BitRange bit_at(std::uint8_t position) {
  * @brief   Ones across width bits, right-justified, saturating at the word width.
  *
  * @param[in] width   Number of one bits; the full word width or more yields all ones.
+ * @return  A T with its low width bits set.
  * @since   0.1.0
  * @ingroup base_bit_ops
  */

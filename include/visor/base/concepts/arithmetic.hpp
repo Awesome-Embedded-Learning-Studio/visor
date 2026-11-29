@@ -1,3 +1,8 @@
+/**
+ * @file arithmetic.hpp
+ * @brief The Arithmetic concept: which built-in types may enter coordinate math.
+ */
+
 #pragma once
 
 #include <concepts>

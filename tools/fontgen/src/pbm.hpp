@@ -1,3 +1,8 @@
+/**
+ * @file pbm.hpp
+ * @brief PBM reading for the bitmap conversion tool.
+ */
+
 #pragma once
 
 #include <expected>
@@ -37,13 +42,17 @@ struct PbmError {
  * Ink polarity note: PBM renders bit 1 as black, and visor's Color::On is
  * the ink direction too (the chapter 6 export writes On as 1), so bits cross
  * unchanged in both directions.
+ *
+ * @return The parsed image, or PbmError wording naming the offending token.
  */
 [[nodiscard]] std::expected<MonoImage, PbmError> parse_pbm(std::span<const std::uint8_t> bytes);
 
 /**
  * @brief   Reads a whole file as raw bytes.
  * @note    A missing file and an unreadable file are reported as failures,
- *          not thrown and not terminated: input errors must not kill the tool.
+ * not thrown and not terminated: input errors must not kill the tool.
+ *
+ * @return The file's raw bytes, or PbmError wording for the failure.
  */
 [[nodiscard]] std::expected<std::vector<std::uint8_t>, PbmError>
 read_binary_file(std::string_view path);

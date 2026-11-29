@@ -12,9 +12,9 @@ visor 面向想看一个跨宿主 GUI 框架如何从零搭起来的读者。想
 
 框架已经能在 PC 上离屏跑通完整一轮管线：事件进，状态变，像素出。
 
-- 构建与验证骨架。CTest 统一跑测试，验收脚本把六道检查（普通构建、ASan/UBSan、TSan、格式、静态检查、取模工具独立构建）合成一条命令。
+- 构建与验证骨架。CTest 统一跑测试，验收脚本把九道检查（普通构建、ASan/UBSan、TSan、格式、静态检查、取模工具独立构建、no-void-cast 强转拒绝、Doxygen 头文件地板、构建守卫）合成一条命令。
 - 基础词汇库。`Point`/`Size`/`Rect` 几何模板按半开区间语义处理矩形，`BitRange`/`BitMask`/`Bitmap` 位操作库自 Cinux 移植，1bpp 位布局画布行主序、MSB 在前。
-- 事件与时间。指针与键盘的按下、抬起、移动事件用 `std::variant` 承载，宿主表提供显示提交、事件读取、毫秒时钟三口，核心经判空包装拉取，空表不终止。
+- 事件与时间。指针与键盘的按下、抬起、移动事件用 `std::variant` 承载，宿主表提供显示提交、事件读取、毫秒时钟与拉起程序四口，核心经表旁的判空自由函数拉取，空表不终止。
 - 控件层。`Widget` 树先序绘制、逆序命中，焦点链随 Tab 导航，已有 `Rectangle`、`Button`、`Checkbox`、`Label`、`Slider`、`TextBox`、`RadioGroup`、`Dropdown`、`Knob` 九个控件加 `HBox`/`VBox` 排列盒，下拉框打开时经 set_bounds 长成列表、新旧两框都申报欠画，`Label` 靠文本测量自己定尺寸，盒子排子走 `set_bounds`（新旧两框都申报欠画），单选组与下拉框收编了四个带外方向键的首批消费者，`Knob` 是 270 度表盘、按角度定位、指针跟手、方框四角可抓的第九个控件。运行时主题（`set_theme` 沿树换极性，切换即申报欠画）与逐角圆角（`fill_rounded` 逐行跨度）就位。核心点名 Tab、Enter、Space、Backspace 与四个方向键（方向键取带外值，避开与文本码点约定的正面相撞），其余键码归宿主与控件自行解释，产文本的宿主把可打印键按码点送入（空格的 32 与激活的 57 各读各的，激活消费者两者都认）。运行循环一轮一键（按下与抬起永不同轮，按压帧由结构担保），Button 键盘与指针双路激活，抬起配对完成。指针交互有捕获语义：按压归属住 InputRouter，移动有主归主（拖拽）、无主按命中（悬停），点击合成为松手落回界内才开火。
 - 位图与字形。`MonoBitmap` 视图吃 fontgen 生成的点阵头文件，`Painter::draw_bitmap` 以墨水传送语义绘制，整数缩放每位变块，条带重放下与整幅逐像素一致。
 - 文本。UTF-8 解码住 `base`，`MonoFont` 视图组装字模组头文件（码点二分查表、共享位块、每字模自带 advance 与偏移），`TextLayout` 游标是间距规则唯一住处，`measure_text` 与 `draw_text` 同源，换行与缺字跳过都有判例。
@@ -22,7 +22,7 @@ visor 面向想看一个跨宿主 GUI 框架如何从零搭起来的读者。想
 - 动画与帧循环。`examples/signal` 在宿主时钟上推进相位，`tick` 在绘制外写状态、只申报示波区欠画；HOLD 冻结时一轮零提交，固定相位快照与离屏自测让动画可复现。波形走定点正弦表与两像素 Bresenham，不碰浮点。
 - 小游戏。`examples/snake` 是 480×320 的 `VISOR // SNAKE`：30×20 格子、固定步长、两格输入缓冲、食物与加速、暂停/重开/黑白反相；`--demo` 自动巡演，固定种子快照与离屏自测，规则对象不碰绘制。
 - 取模工具 `tools/fontgen` 独立构建：子命令 `image` 把二进制 PBM（P4）图片转成与画布同款打包的 C++ 点阵数组头文件，子命令 `font` 把一张条带图按格子切成字模组头文件（码点连续标号，字距烤进格子），子命令 `bdf` 从 BDF 点阵字体（文泉驿、GNU Unifont 一类授权干净的自由字体）按码点范围切子集，比例字模自带 advance 与偏移，独立测试与命令行界面齐备。
-- 第二站已开工的纯逻辑半边（2026-10-12 拍板 SSD1306、I2C、128x64）：bindings 按宿主分目录（离屏替身与 SSD1306 各立门户），画布行主序到 GDDRAM 页主序的转换在 PC 侧先行验证，I2C 传输与初始化时序等主控板定了再动工。Cinux 宿主的 visor 侧已落地：1bpp 与 RGB565 到 XRGB8888 的帧展开（核内单色或 565 时各自的方向）与 /dev/event0 事件翻译在 `bindings/cinux` 以 PC 判例先行验证，Cinux 链接层标准库白名单零违规（适配层在 CinuxOS 仓另批）。PC 窗口宿主线已收口（2026-10-14 拍板 X11 起步，2026-10-21 提交策略落地）：keysym 与指针词的事件翻译在 `bindings/x11` 以 PC 判例先行验证，`X11WindowHost`（开窗、影子帧、暴露重放、宿主表三口接 Xlib）与演示二进制 `examples/x11_window` 已落地，区域提交走 `SubmitPlan`：入区先裁剪到窗口、贴边或重叠合并、满容坍缩成包围盒，一轮的区域攒成一批在下轮 poll 一次送出，无头判例跑 Xvfb 读回差分，真窗口直接弹在桌面显示上（WSLg 下 `DISPLAY=:0 ./build/examples/x11_window`）。
+- 第二站已开工的纯逻辑半边（2026-10-12 拍板 SSD1306、I2C、128x64）：bindings 按宿主分目录（离屏替身与 SSD1306 各立门户），画布行主序到 GDDRAM 页主序的转换在 PC 侧先行验证，I2C 传输与初始化时序等主控板定了再动工。Cinux 宿主的 visor 侧已落地：1bpp 与 RGB565 到 XRGB8888 的帧展开（核内单色或 565 时各自的方向）与 /dev/event0 事件翻译在 `bindings/cinux` 以 PC 判例先行验证，Cinux 链接层标准库白名单零违规（适配层在 CinuxOS 仓另批）。PC 窗口宿主线已收口（2026-10-14 拍板 X11 起步，2026-10-21 提交策略落地）：keysym 与指针词的事件翻译在 `bindings/x11` 以 PC 判例先行验证，`X11WindowHost`（开窗、影子帧、暴露重放、宿主表三口接 Xlib）与演示二进制 `examples/x11_window` 已落地，区域提交走 `SubmitPlan`：入区先裁剪到窗口、贴边或重叠合并、满容坍缩成包围盒，一轮的区域攒成一批在下轮 poll 一次送出，无头判例跑 Xvfb 读回差分，真窗口直接弹在桌面显示上（WSLg 下 `DISPLAY=:0 ./build/examples/x11_window`）。两个窗口宿主都带状态面：协议错误记进宿主自己的错误计数和最后错误码，断连记进状态，上层每轮查得到，进程不再被 Xlib 的默认处理拽下去。
 
 正在路上的：更多控件与布局、真实 OLED 与 SPI 彩屏开发板（SPI 宿主的纯逻辑半边与探针判据先行，真板探针等硬件，驱动适配另线推进）、Cinux 宿主（visor 侧已落地，适配层在 CinuxOS 仓推进）。路线与每一步的待办见[待办清单](document/todo/README.md)。
 
@@ -36,13 +36,66 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
+### 构建配置
+
+构建由 `config/` 下的 TOML 描述，不从命令行堆 `-D`。三层合并，后者覆盖前者：
+
+- `config/base.toml` 放每个键的默认值。
+- `config/profiles/<名字>.toml` 由 `-DVISOR_PROFILE=<名字>` 选中，只写和默认不同的键。
+- `visor.local.toml` 是个人覆盖，住仓根，已 gitignore，样板见 `config/visor.local.example.toml`。
+
+读取、校验与合并由 `tools/build-config/config_ladder.py` 完成，只用 Python 标准库（3.11 以上的 `tomllib`），不需要任何第三方包。哪些宿主、哪些功能存在，住 `config/schema.toml`，加功能只改 schema 一行。configure 阶段需要 python3。
+
+默认档带全部宿主、测试与示例。`core-only` 档去掉 X11 与 Wayland，在没装桌面开发库的机器上也能 configure：
+
+```bash
+cmake -S . -B build -G Ninja -DVISOR_PROFILE=core-only
+```
+
+运行时图像解码是可选功能，默认关。要打开它，先拉子模块，再选 `pc-image` 档：
+
+```bash
+git submodule update --init --recursive
+cmake -S . -B build -G Ninja -DVISOR_PROFILE=pc-image
+```
+
+configure 会打印合并后的结果和八位指纹，指纹同时写进生成的 `build_config.hpp`，产物自己说得出按哪份配置编的。配置里出现未登记的键会直接报错，不会静默回落到默认值。验收脚本与 CI 一律加 `-DVISOR_LOCAL_CONFIG=OFF`，个人文件影响不到它们。
+
 测试全部通过时 ctest 汇总 `100% tests passed`。判例集里有一道交叉编译判例，把 Cinux 链接的各层喂给交叉工具链编译，优先进 `/opt/arm-gnu-toolchain` 的 armv7 编译器（i.MX6ULL 判例机的目标架构），PATH 或系统的 ARM 工具链兜底，全部缺席时这道判例大声失败。
 
-每批收尾的必跑验收是一条命令，六道检查（普通构建、ASan/UBSan、TSan、格式、静态检查、取模工具独立构建）任何一步失败即停，单项怎么手动跑也见 [验收脚本 README](scripts/checks/README.md)：
+每批收尾的必跑验收是一条命令，九道检查（普通构建、ASan/UBSan、TSan、格式、静态检查、取模工具独立构建、no-void-cast 强转拒绝、Doxygen 头文件地板、构建守卫）任何一步失败即停，单项怎么手动跑也见 [验收脚本 README](scripts/checks/README.md)：
 
 ```bash
 VISOR_CHECK_JOBS=4 scripts/checks/acceptance.sh
 ```
+
+同一条验收的 quick lane 也在 CI 里跑（[.github/workflows/visor-check.yml](.github/workflows/visor-check.yml)，Arch 容器，push 与 PR 触发）。
+
+## Windows 控件演示
+
+`windows` 配置档只启用 Win32 窗口，不需要 X11、Wayland 或图像子模块。MSVC 与 MinGW 使用不同的构建目录。CMake 按编译器载入 [MSVC](cmake/compilers/MSVC.cmake) 或 [GNU 风格](cmake/compilers/GNUStyle.cmake) 的参数。Windows 配置档仍然用 TOML，不需要 CMake Presets。
+
+用 MSVC 时，从 Visual Studio Installer 安装「使用 C++ 的桌面开发」工作负载。确认 CMake 3.28 以上和 Python 3.11 以上可用，在 **x64 Native Tools Command Prompt for VS** 里执行：
+
+```bat
+cmake -S . -B build-msvc -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DVISOR_PROFILE=windows -DVISOR_LOCAL_CONFIG=OFF
+cmake --build build-msvc
+ctest --test-dir build-msvc --output-on-failure
+build-msvc\examples\win32_window.exe
+```
+
+`VISOR_SANITIZE`（ASan 和 UBSan）和 `VISOR_TSAN` 是 GNU 风格工具链的构建选项，MSVC 会在配置时明确拒绝。
+
+用 MinGW 时，在 MSYS2 的 UCRT64 终端执行：
+
+```bash
+pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,python}
+cmake -S . -B build-win32 -G Ninja -DVISOR_PROFILE=windows -DVISOR_LOCAL_CONFIG=OFF
+cmake --build build-win32
+./build-win32/examples/win32_window.exe
+```
+
+演示和 X11 版共用同一套控件。可以用鼠标点按钮、拖动滑块，用 Tab 切焦点，再用方向键调整选项。`--color` 切到彩色画布，`--strip` 改用条带画布，两者可以一起用。窗口大小改变时会缩放同一张画布，不重新排版。宿主冒烟测试用 `ctest --test-dir build-win32 --output-on-failure` 运行，需要可用的 Windows 桌面。
 
 ## 黑白控件演示
 
@@ -77,6 +130,6 @@ DISPLAY=:0 ./build/examples/snake
 
 - [跟跑教程](document/tutorials/01-skeleton.md)：从空仓库到动画信号台、贪吃蛇与颜色三层拆分的三十一章正文，入口导读与逐批推进记录在[教程目录](document/tutorials/README.md)。
 - [待办清单](document/todo/README.md)：按验收梯队分站的路线图，含分叉前置条件与留档决定。
-- [验收脚本 README](scripts/checks/README.md)：六道检查各自覆盖什么。
+- [验收脚本 README](scripts/checks/README.md)：九道检查各自覆盖什么。
 
 API 文档不入库，`visor.docs` 目标生成到 `build/api/`。

@@ -59,27 +59,40 @@ const RectI r{.pos = PointI{10, 20}, .size = SizeI{.w = 5, .h = 5}};
 `include/visor/base/geometry/point.hpp`：
 
 ```cpp
+/**
+ * @brief A position in 2D space with coordinate-wise arithmetic.
+ *
+ * @tparam T must be Arithmetic
+ */
 template <Arithmetic T>
 struct Point {
     T x{};
     T y{};
 
+    /// @brief Default point at the origin: both coordinates zero.
     Point() = default;
+    /// @brief Builds a point from two coordinates.
     constexpr Point(T x, T y) : x(x), y(y) {}
 
+    /// @brief Explicit conversion from a differently typed point, coordinate by coordinate.
     template <Arithmetic U>
         requires(!std::same_as<U, T>)
     constexpr explicit Point(const Point<U>& other)
         : x(static_cast<T>(other.x)), y(static_cast<T>(other.y)) {}
 
+    /// @brief Equal when both coordinates match.
     constexpr bool operator==(const Point&) const = default;
 
+    /// @brief Adds the right-hand point coordinate by coordinate.
+    /// @return *this, so assignments can chain.
     constexpr Point& operator+=(const Point& rhs) {
         x += rhs.x;
         y += rhs.y;
         return *this;
     }
 
+    /// @brief Subtracts the right-hand point coordinate by coordinate.
+    /// @return *this, so assignments can chain.
     constexpr Point& operator-=(const Point& rhs) {
         x -= rhs.x;
         y -= rhs.y;
@@ -155,17 +168,27 @@ struct std::formatter<visor::base::Point<T>> {
 `include/visor/base/geometry/size.hpp` 短得能整贴：
 
 ```cpp
+/**
+ * @file size.hpp
+ * @brief Width-and-height extent vocabulary for two-dimensional geometry.
+ */
+
 #pragma once
 #include "visor/base/concepts/arithmetic.hpp"
 
 namespace visor::base {
+/**
+ * @brief A two-dimensional extent measured as width and height.
+ */
 template <Arithmetic T>
 struct Size {
     T w{};
     T h{};
+    /// @brief Equal when width and height match.
     constexpr bool operator==(const Size&) const = default;
 };
 
+/// @brief Extent with integer width and height.
 using SizeI = Size<int>;
 
 } // namespace visor::base
@@ -176,7 +199,9 @@ using SizeI = Size<int>;
 `include/visor/base/helpers/point_helper.hpp` 给点与尺寸之间搭了算术桥：
 
 ```cpp
-// The exclusive bottom-right corner reads as plain arithmetic: pos + size.
+/// @brief Offsets a point by a size, the pos + size spelling.
+/// The exclusive bottom-right corner reads as plain arithmetic: pos + size.
+/// @return The offset point.
 template <Arithmetic T>
 [[nodiscard]] constexpr Point<T> operator+(const Point<T>& p, const Size<T>& s) {
     return offset(p, s);
@@ -199,16 +224,25 @@ struct Rect {
     Point<T> pos{};
     Size<T> size{};
 
+    /// @brief Equal when position and size match.
     constexpr bool operator==(const Rect&) const = default;
 
+    /// @brief Reports whether the rectangle covers no area.
+    /// @return True when width or height is zero or less.
     [[nodiscard]] constexpr bool is_empty() const { return size.w <= 0 || size.h <= 0; }
+
+    /// @brief Reports whether a point falls inside the half-open area.
+    /// @return True when the point lies inside; right and bottom edges excluded.
     [[nodiscard]] constexpr bool contains(const Point<T>& p) const {
         return p.x >= pos.x && p.x < pos.x + size.w && p.y >= pos.y && p.y < pos.y + size.h;
     }
 };
 
+/// @brief Rectangle over integer coordinates.
 using RectI = Rect<int>;
+/// @brief Rectangle over float coordinates.
 using RectF = Rect<float>;
+/// @brief Rectangle over double coordinates.
 using RectD = Rect<double>;
 ```
 

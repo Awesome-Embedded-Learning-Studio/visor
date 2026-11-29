@@ -1,3 +1,8 @@
+/**
+ * @file mono_bitmap.hpp
+ * @brief The read-only 1bpp image view glyphs, icons and pictures share.
+ */
+
 #pragma once
 
 #include "visor/base/bit_ops/bitmask.hpp"
@@ -26,11 +31,17 @@ struct MonoBitmap {
     std::size_t height = 0;
     std::span<const std::uint8_t> rows;
 
-    /// Bytes per row in the canvas packing: (width + 7) / 8.
+    /**
+     * @brief Bytes per row in the canvas packing: (width + 7) / 8.
+     * @return The packed row size in bytes, tail byte included.
+     */
     [[nodiscard]] constexpr std::size_t stride() const noexcept { return (width + 7) / 8; }
 
-    /// Reads one pixel; out-of-range reads as off. The bit position rides
-    /// canvas::pixel_bit_position, the one home of that formula.
+    /**
+     * @brief Reads one pixel; out-of-range reads as off. The bit position rides
+     * canvas::pixel_bit_position, the one home of that formula.
+     * @return The pixel's lit state; false for any out-of-range read.
+     */
     [[nodiscard]] constexpr bool pixel(std::size_t x, std::size_t y) const noexcept {
         if (x >= width || y >= height || rows.empty()) {
             return false;

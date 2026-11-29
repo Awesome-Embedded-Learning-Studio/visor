@@ -1,0 +1,38 @@
+# The build configuration's schema: every key a build description may name,
+# its type, and what it is allowed to hold. config_ladder.py reads this first
+# and refuses anything outside it, so a typo in a profile cannot silently fall
+# back to a default and flip a feature behind the builder's back.
+#
+# Adding a feature: add one row under [[features]], then read
+# VISOR_ENABLE_<NAME> on the CMake side. The ladder prints the merged value
+# and folds it into the fingerprint without further edits.
+
+# A host name is a binding under src/bindings/<name>. A build that leaves a
+# name out of target.hosts never links that binding and never asks for the
+# system packages it needs.
+hosts = [
+    "offscreen", "posix", "cinux", "evdev", "x11", "wayland", "win32",
+]
+
+# The combined test executable links these hosts. Win32 has its own smoke test.
+test_hosts = ["offscreen", "posix", "cinux", "evdev", "x11", "wayland"]
+
+[[features]]
+name = "tests"
+default = true
+doc = "Build the judgment suites under tests/."
+
+[[features]]
+name = "examples"
+default = true
+doc = "Build the demo binaries under examples/."
+
+[[features]]
+name = "image_png"
+default = false
+doc = "Vendor zlib and libpng for runtime PNG decoding. Needs the submodules."
+# Paths relative to the repository root that must exist when this is on.
+requires_files = [
+    "third_party/base/zlib/zlib.h",
+    "third_party/image/libpng/png.h",
+]

@@ -12,9 +12,11 @@ namespace {
 using visor::base::text::decode_utf8_next;
 using visor::base::text::kReplacementCodePoint;
 
-/// The walk every consumer runs: collect code points until nullopt. Invalid
-/// bytes surface as U+FFFD entries, so the counts below also pin how many
-/// bytes each malformed sequence burned.
+/**
+ * The walk every consumer runs: collect code points until nullopt. Invalid
+ * bytes surface as U+FFFD entries, so the counts below also pin how many
+ * bytes each malformed sequence burned.
+ */
 std::vector<std::uint32_t> decode_all(std::string_view utf8) {
     std::vector<std::uint32_t> out;
     std::size_t pos = 0;

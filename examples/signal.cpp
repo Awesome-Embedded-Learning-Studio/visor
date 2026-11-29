@@ -18,6 +18,7 @@
 #include "visor/ui/input_router.hpp"
 #include "visor/ui/painter.hpp"
 #include "visor/ui/run_loop.hpp"
+#include "visor/ui/stroke.hpp"
 #include "visor/ui/text.hpp"
 #include "visor/ui/theme.hpp"
 #include "visor/ui/widgets/button/button.hpp"
@@ -58,6 +59,7 @@ using visor::ui::CornerRadius;
 using visor::ui::DirtyRegions;
 using visor::ui::InputRouter;
 using visor::ui::Knob;
+using visor::ui::paint_segment;
 using visor::ui::Painter;
 using visor::ui::RadioGroup;
 using visor::ui::Theme;
@@ -103,7 +105,7 @@ constexpr Theme kPaper{
     .corner_radius = {.top_left = 3, .top_right = 3, .bottom_right = 3, .bottom_left = 3},
 };
 
-/// The sine table's unit: one unit of sine is 1/4096 of a full swing.
+/** The sine table's unit: one unit of sine is 1/4096 of a full swing. */
 constexpr int kSineScale = 4096;
 
 // Bhaskara I's sine approximation in fixed point, the same integer-only
@@ -137,50 +139,9 @@ constexpr std::array<std::int16_t, 256> make_sine_table() noexcept {
 
 inline constexpr auto kSineTable = make_sine_table();
 
-// A two-pixel Bresenham stroke, the scope's handwriting for curves whose
-// sample points would otherwise leave gaps. The Knob carries the same brush
-// for its pointer; the two live in different translation units on purpose,
-// the same stance the test doubles take.
-void plot_segment(const Painter& painter, PointI from, PointI to, ColorRole ink) noexcept {
-    int x = from.x;
-    int y = from.y;
-    int dx = to.x - x;
-    int dy = to.y - y;
-    const int step_x = dx < 0 ? -1 : 1;
-    const int step_y = dy < 0 ? -1 : 1;
-    if (dx < 0) {
-        dx = -dx;
-    }
-    if (dy < 0) {
-        dy = -dy;
-    }
-    const auto brush = [&painter, ink](PointI at) {
-        painter.plot(at, ink);
-        painter.plot(PointI{at.x + 1, at.y}, ink);
-        painter.plot(PointI{at.x, at.y + 1}, ink);
-        painter.plot(PointI{at.x + 1, at.y + 1}, ink);
-    };
-    int error = dx - dy;
-    while (true) {
-        brush(PointI{x, y});
-        if (x == to.x && y == to.y) {
-            return;
-        }
-        const int twice = 2 * error;
-        if (twice > -dy) {
-            error -= dy;
-            x += step_x;
-        }
-        if (twice < dx) {
-            error += dx;
-            y += step_y;
-        }
-    }
-}
-
 /**
  * @brief The animated plot: a 304x180 window that owns the phase and the
- *        mode-specific shape, and nothing else.
+ * mode-specific shape, and nothing else.
  *
  * The replay contract splits the work cleanly: on_draw reads phase, settings
  * and the spectrum's held peaks and paints; tick() is the only writer, run by
@@ -200,8 +161,10 @@ class Scope final : public Widget {
     void set_glow(int value) noexcept;
     void set_running(bool on) noexcept;
 
-    /// Advances the animation by dt_ms. A held scope writes nothing and owes
-    /// no pixels; the released one owes its whole plot, and only its plot.
+    /**
+     * Advances the animation by dt_ms. A held scope writes nothing and owes
+     * no pixels; the released one owes its whole plot, and only its plot.
+     */
     void tick(std::uint64_t dt_ms) noexcept;
 
   protected:
@@ -399,7 +362,7 @@ void Scope::draw_xy(const Painter& painter, ColorRole fg) const noexcept {
                     painter.plot(PointI{x, y}, fg);
                 }
             } else if (thick) {
-                plot_segment(painter, PointI{previous_x, previous_y}, PointI{x, y}, fg);
+                paint_segment(painter, PointI{previous_x, previous_y}, PointI{x, y}, fg);
             } else {
                 painter.plot(PointI{x, y}, fg);
             }
@@ -886,10 +849,10 @@ int main(int argc, char* const* argv) {
     dirty.clear();
 
     std::println("visor: signal lab; turn the knobs, Tab to focus, Enter to act; close with X");
-    auto last = host.table().now_ms();
+    auto last = visor::host::now_ms(host.table());
     std::uint64_t frames = 0;
     while (!host.close_requested()) {
-        const auto now = host.table().now_ms();
+        const auto now = visor::host::now_ms(host.table());
         std::uint64_t dt = now - last;
         last = now;
         dt = std::min<std::uint64_t>(dt, 100); // a paused window must not teleport the phase

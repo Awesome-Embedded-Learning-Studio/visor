@@ -20,9 +20,11 @@ namespace {
 // instead of silently doing nothing. Adding a consumer means adding a function
 // here, never editing the visit at the bottom.
 
-/// The state one delivery reads and may write: press ownership, the pending
-/// first click of a double click, the focus domain Tab obeys, and the round's
-/// clock facts. Naming the group keeps every deliver overload one shape.
+/**
+ * The state one delivery reads and may write: press ownership, the pending
+ * first click of a double click, the focus domain Tab obeys, and the round's
+ * clock facts. Naming the group keeps every deliver overload one shape.
+ */
 struct Delivery {
     Widget*& press_owner;
     std::uint32_t& last_click_id;

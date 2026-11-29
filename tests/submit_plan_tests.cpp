@@ -18,15 +18,17 @@ using visor::host::SubmitPlan;
 constexpr SizeI kScreen{.w = 20, .h = 20};
 constexpr RectI kBounds{.pos = PointI{0, 0}, .size = kScreen};
 
-/// True when cover contains every pixel of area, the plan's one promise put
-/// as a question a judgment can ask.
+/**
+ * True when cover contains every pixel of area, the plan's one promise put
+ * as a question a judgment can ask.
+ */
 constexpr bool covers(const RectI& cover, const RectI& area) {
     return cover.pos.x <= area.pos.x && cover.pos.y <= area.pos.y &&
            (area.pos.x + area.size.w) <= (cover.pos.x + cover.size.w) &&
            (area.pos.y + area.size.h) <= (cover.pos.y + cover.size.h);
 }
 
-/// True when some planned rectangle covers area.
+/** True when some planned rectangle covers area. */
 bool some_plan_covers(const SubmitPlan& plan, const RectI& area) {
     for (std::size_t i = 0; i < plan.count(); ++i) {
         if (covers(plan.at(i), area)) {

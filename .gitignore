@@ -2,9 +2,11 @@ build/
 build-asan/
 build-fontgen/
 .cache/
+__pycache__/
 
 .claude/
 .mcp.json
 CLAUDE.md
 visor_first_frame.pbm
 build-tsan/
+visor.local.toml

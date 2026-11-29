@@ -2,8 +2,19 @@
 # Each demo is built only when the hosts it links are in target.hosts, so a
 # core-only build carries no demo that cannot link.
 if("x11" IN_LIST VISOR_HOSTS)
-    add_executable(x11_window x11_window.cpp)
+    add_executable(x11_window controls_window.cpp)
     target_link_libraries(x11_window PRIVATE visor.host.x11 visor.host visor.ui)
+endif()
+
+if("win32" IN_LIST VISOR_HOSTS)
+    add_executable(win32_window controls_window.cpp)
+    target_compile_definitions(win32_window PRIVATE VISOR_GALLERY_WIN32
+        ${VISOR_STANDARD_CRT_DEFINITIONS})
+    target_link_libraries(win32_window PRIVATE visor.host.win32 visor.ui)
+
+    add_executable(win32_window_smoke win32_window_smoke.cpp)
+    target_link_libraries(win32_window_smoke PRIVATE visor.host.win32 user32 gdi32)
+    add_test(NAME visor.win32.window COMMAND win32_window_smoke)
 endif()
 
 # The Wayland eyeball lane: the same idea on the second real host.
@@ -35,6 +46,7 @@ endif()
 # codecs, so it only exists under features.image_png, and touches no host.
 if(VISOR_ENABLE_IMAGE_PNG)
     add_executable(png_roundtrip png_roundtrip.cpp)
+    target_compile_definitions(png_roundtrip PRIVATE ${VISOR_STANDARD_CRT_DEFINITIONS})
     target_link_libraries(png_roundtrip PRIVATE visor.image visor.core)
     add_test(NAME visor.png_roundtrip.selftest COMMAND png_roundtrip --self-test)
 endif()

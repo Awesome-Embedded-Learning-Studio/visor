@@ -5,7 +5,11 @@
 #include "visor/base/geometry/rect.hpp"
 #include "visor/base/geometry/size.hpp"
 #include "visor/bindings/display.hpp"
+#if defined(VISOR_GALLERY_WIN32)
+#include "visor/bindings/win32/win32_window_host.hpp"
+#else
 #include "visor/bindings/x11/x11_window_host.hpp"
+#endif
 #include "visor/canvas/canvas.hpp"
 #include "visor/canvas/color.hpp"
 #include "visor/canvas/pixel_convert.hpp"
@@ -31,7 +35,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <print>
 #include <string_view>
 #include <thread>
 #include <utility>
@@ -187,21 +190,29 @@ class Gallery final : public visor::ui::Widget {
  */
 template <typename Frame>
 int run_window(Gallery& panel, visor::host::PixelFormat format) {
+#if defined(VISOR_GALLERY_WIN32)
+    visor::host::win32::Win32WindowHost host;
+    if (!host.open(L"Visor Controls (Win32)", kScreen, 2, format)) {
+        std::fputs("visor: cannot open a Win32 window\n", stderr);
+        return 1;
+    }
+#else
     auto opened = visor::host::x11::X11WindowHost::open(nullptr, kScreen.w, kScreen.h, 2, format);
     if (!opened.has_value()) {
-        std::println(stderr, "visor: cannot open the display (is DISPLAY set?)");
+        std::fputs("visor: cannot open the display (is DISPLAY set?)\n", stderr);
         return 1;
     }
     auto host = std::move(*opened);
+#endif
     visor::ui::InputRouter input;
     visor::ui::DirtyRegions dirty;
     panel.set_dirty_sink(&dirty);
     dirty.push(kScreenBounds);
     Frame frame;
     if constexpr (Frame::kHeight < kScreen.h) {
-        std::println("visor: strip raster, {} rows per band", Frame::kHeight);
+        std::printf("visor: strip raster, %zu rows per band\n", Frame::kHeight);
     }
-    std::println("visor: Tab to navigate, arrows to adjust, Enter to activate; close with X");
+    std::puts("visor: Tab to navigate, arrows to adjust, Enter to activate, close with X");
     while (!host.close_requested()) {
         static_cast<void>(visor::ui::run_dirty(host.table(), panel, input, frame, kScreen, dirty));
         std::this_thread::sleep_for(std::chrono::milliseconds(15));
@@ -213,11 +224,11 @@ int run_window(Gallery& panel, visor::host::PixelFormat format) {
 int main(int argc, char* const* argv) {
     Gallery panel;
     if (!panel.initialize()) {
-        std::println(stderr, "visor: the gallery's child or option table is full");
+        std::fputs("visor: the gallery's child or option table is full\n", stderr);
         return 1;
     }
     using Frame = visor::canvas::Canvas<kScreen>;
-    // This exact scene can also be inspected without an X server.
+    // The snapshots draw the same scene without opening a window.
     if (argc == 3 && std::strcmp(argv[1], "--snapshot") == 0) {
         Frame frame;
         panel.draw(visor::ui::CanvasPainter{frame, *panel.theme()});
@@ -225,7 +236,7 @@ int main(int argc, char* const* argv) {
         if (file == nullptr) {
             return 1;
         }
-        std::println(file, "P4\n{} {}", kScreen.w, kScreen.h);
+        std::fprintf(file, "P4\n%d %d\n", kScreen.w, kScreen.h);
         // PBM uses 1 for black; the canvas uses 1 for a lit pixel.
         for (const auto byte : frame.pixels()) {
             const auto inverted = static_cast<unsigned char>(255 - byte);
@@ -236,8 +247,7 @@ int main(int argc, char* const* argv) {
         }
         return std::fclose(file) == 0 ? 0 : 1;
     }
-    // The color scene without an X server either: a PPM the author can open in
-    // any viewer. Same tree, same theme, one 565 canvas.
+    // The color snapshot uses the same gallery and RGB565 canvas as the window.
     if (argc == 3 && std::strcmp(argv[1], "--snapshot-color") == 0) {
         using ColorFrame = visor::canvas::Canvas<kScreen, visor::canvas::Rgb565Traits>;
         ColorFrame frame;
@@ -247,7 +257,7 @@ int main(int argc, char* const* argv) {
         if (file == nullptr) {
             return 1;
         }
-        std::println(file, "P6\n{} {}\n255", kScreen.w, kScreen.h);
+        std::fprintf(file, "P6\n%d %d\n255\n", kScreen.w, kScreen.h);
         bool written = true;
         for (int y = 0; y < kScreen.h && written; ++y) {
             for (int x = 0; x < kScreen.w && written; ++x) {
@@ -280,7 +290,7 @@ int main(int argc, char* const* argv) {
         } else if (std::strcmp(argv[i], "--strip") == 0) {
             strip = true;
         } else {
-            std::println(stderr, "visor: unknown flag {}", argv[i]);
+            std::fprintf(stderr, "visor: unknown flag %s\n", argv[i]);
             return 1;
         }
     }

@@ -15,7 +15,6 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
-#include <print>
 #include <span>
 #include <string_view>
 
@@ -234,8 +233,7 @@ bool write_pbm(std::string_view path, int width, int height, std::span<const std
     if (!out.is_open()) {
         return false;
     }
-    // println's trailing newline closes the PBM header line "P4\n<w> <h>\n".
-    std::println(out, "P4\n{} {}", width, height);
+    out << "P4\n" << width << ' ' << height << '\n';
     const std::size_t row_bytes = (static_cast<std::size_t>(width) + 7) / 8;
     for (int row = 0; row < height; ++row) {
         const std::size_t offset = static_cast<std::size_t>(row) * stride_bytes;

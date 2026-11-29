@@ -10,7 +10,7 @@
 # iteration. --full runs everything, and a batch is finished only when the
 # full lane is green; the quick lane is for the loops in between.
 #
-# The personal build override (visor.local.json) is switched off for every
+# The personal build override (visor.local.toml) is switched off for every
 # matrix, so this script always builds the tracked configuration and a local
 # file can never make a build pass here and fail in CI.
 set -euo pipefail

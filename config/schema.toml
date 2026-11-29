@@ -11,13 +11,11 @@
 # name out of target.hosts never links that binding and never asks for the
 # system packages it needs.
 hosts = [
-    "offscreen", "posix", "cinux", "evdev", "x11", "wayland",
+    "offscreen", "posix", "cinux", "evdev", "x11", "wayland", "win32",
 ]
 
-# The host set that features.tests demands. The judgment suites are one
-# executable that links every host library, so a partial set cannot build them.
-# Empty the list to lift the restriction once the suites are split per host.
-tests_require_all_hosts = true
+# The combined test executable links these hosts. Win32 has its own smoke test.
+test_hosts = ["offscreen", "posix", "cinux", "evdev", "x11", "wayland"]
 
 [[features]]
 name = "tests"

@@ -46,7 +46,7 @@ def load_toml(path: Path, label: str) -> dict[str, Any]:
 
 def load_schema(repo: Path) -> dict[str, Any]:
     schema = load_toml(repo / "config" / "schema.toml", "config/schema.toml")
-    for key in ("hosts", "tests_require_all_hosts", "features"):
+    for key in ("hosts", "test_hosts", "features"):
         if key not in schema:
             raise ConfigError(f"config/schema.toml: 缺少 {key}")
     return schema
@@ -114,8 +114,14 @@ def resolve(repo: Path, profile: str | None, local_file: Path | None) -> dict[st
         layers.append(f"profile:{profile}")
 
     if local_file is not None and local_file.is_file():
-        merge_into(merged, load_toml(local_file, str(local_file)), str(local_file), schema)
-        layers.append(f"local:{local_file}")
+        # The label travels into the generated CMake (set() and message()
+        # arguments). CMake reads a backslash inside a quoted argument as the
+        # start of an escape, so a Windows path like C:\Users breaks the
+        # configure with a syntax error. Forward slashes read the same and
+        # parse clean; the Path itself still opens the file either way.
+        local_label = local_file.as_posix()
+        merge_into(merged, load_toml(local_file, local_label), local_label, schema)
+        layers.append(f"local:{local_label}")
 
     # Every feature has a default in the schema, so a layer that never names it
     # still yields a value. base.toml is expected to carry them too; the schema
@@ -124,8 +130,8 @@ def resolve(repo: Path, profile: str | None, local_file: Path | None) -> dict[st
         merged["features"].setdefault(row["name"], row["default"])
 
     hosts = merged["target"].get("hosts", [])
-    if schema["tests_require_all_hosts"] and merged["features"]["tests"]:
-        missing = [h for h in schema["hosts"] if h not in hosts]
+    if merged["features"]["tests"]:
+        missing = [h for h in schema["test_hosts"] if h not in hosts]
         if missing:
             raise ConfigError(
                 f"features.tests 要求全部宿主，缺 {missing}。"

@@ -16,15 +16,15 @@
 set(VISOR_PROFILE "" CACHE STRING
     "配置档名，对应 config/profiles/<名字>.toml；留空只用 config/base.toml")
 option(VISOR_LOCAL_CONFIG "读取个人覆盖文件 visor.local.toml" ON)
-set(VISOR_LOCAL_FILE "${CMAKE_SOURCE_DIR}/visor.local.toml" CACHE FILEPATH
+set(VISOR_LOCAL_FILE "${PROJECT_SOURCE_DIR}/visor.local.toml" CACHE FILEPATH
     "个人覆盖文件的位置，验收与 CI 把它关掉")
 
 find_package(Python3 3.11 COMPONENTS Interpreter REQUIRED)
 
 set(_ladder_out "${CMAKE_BINARY_DIR}/generated/visor/config_ladder.cmake")
 set(_ladder_args
-    "${CMAKE_SOURCE_DIR}/tools/build-config/config_ladder.py"
-    --repo "${CMAKE_SOURCE_DIR}"
+    "${PROJECT_SOURCE_DIR}/tools/build-config/config_ladder.py"
+    --repo "${PROJECT_SOURCE_DIR}"
     --out "${_ladder_out}")
 # An empty string does not survive a CMake list: it vanishes, and the flag
 # that carried it arrives at Python with no argument. So each flag is only
@@ -63,7 +63,7 @@ if(VISOR_ENABLE_IMAGE_PNG)
 else()
     set(VISOR_CONFIG_IMAGE_PNG_CXX "false")
 endif()
-configure_file("${CMAKE_SOURCE_DIR}/cmake/build_config.hpp.in"
+configure_file("${PROJECT_SOURCE_DIR}/cmake/build_config.hpp.in"
                "${CMAKE_BINARY_DIR}/generated/visor/build_config.hpp" @ONLY)
 
 # A feature flag on the command line is not part of the ladder. Warn once and

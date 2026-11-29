@@ -1,0 +1,7 @@
+# Native Win32 window gallery. The existing combined test suite uses Linux hosts.
+[target]
+hosts = ["win32"]
+
+[features]
+tests = false
+examples = true

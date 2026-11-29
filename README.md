@@ -71,6 +71,32 @@ VISOR_CHECK_JOBS=4 scripts/checks/acceptance.sh
 
 同一条验收的 quick lane 也在 CI 里跑（[.github/workflows/visor-check.yml](.github/workflows/visor-check.yml)，Arch 容器，push 与 PR 触发）。
 
+## Windows 控件演示
+
+`windows` 配置档只启用 Win32 窗口，不需要 X11、Wayland 或图像子模块。MSVC 与 MinGW 使用不同的构建目录。CMake 按编译器载入 [MSVC](cmake/compilers/MSVC.cmake) 或 [GNU 风格](cmake/compilers/GNUStyle.cmake) 的参数。Windows 配置档仍然用 TOML，不需要 CMake Presets。
+
+用 MSVC 时，从 Visual Studio Installer 安装「使用 C++ 的桌面开发」工作负载。确认 CMake 3.28 以上和 Python 3.11 以上可用，在 **x64 Native Tools Command Prompt for VS** 里执行：
+
+```bat
+cmake -S . -B build-msvc -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DVISOR_PROFILE=windows -DVISOR_LOCAL_CONFIG=OFF
+cmake --build build-msvc
+ctest --test-dir build-msvc --output-on-failure
+build-msvc\examples\win32_window.exe
+```
+
+`VISOR_SANITIZE`（ASan 和 UBSan）和 `VISOR_TSAN` 是 GNU 风格工具链的构建选项，MSVC 会在配置时明确拒绝。
+
+用 MinGW 时，在 MSYS2 的 UCRT64 终端执行：
+
+```bash
+pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,python}
+cmake -S . -B build-win32 -G Ninja -DVISOR_PROFILE=windows -DVISOR_LOCAL_CONFIG=OFF
+cmake --build build-win32
+./build-win32/examples/win32_window.exe
+```
+
+演示和 X11 版共用同一套控件。可以用鼠标点按钮、拖动滑块，用 Tab 切焦点，再用方向键调整选项。`--color` 切到彩色画布，`--strip` 改用条带画布，两者可以一起用。窗口大小改变时会缩放同一张画布，不重新排版。宿主冒烟测试用 `ctest --test-dir build-win32 --output-on-failure` 运行，需要可用的 Windows 桌面。
+
 ## 黑白控件演示
 
 ```bash

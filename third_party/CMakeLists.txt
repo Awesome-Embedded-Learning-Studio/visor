@@ -3,15 +3,14 @@
 # Read only when features.image_png is on (see cmake/VisorConfig.cmake). Three
 # house rules live here:
 #
-#   1. The -Werror wall is a first-party contract. Vendor targets get -w plus a
-#      -Wno-error backstop, so no vendor warning blocks the build, while the
-#      sanitizer flags still propagate and catch vendor bugs too.
+#   1. Warnings are errors only in first-party code. Vendor targets use the
+#      selected compiler's warning overrides and keep sanitizer instrumentation.
 #   2. Nothing consults system packages, and upstream build systems stay
 #      unexecuted: zlib's CMakeLists renames zconf.h inside the source tree,
 #      and libpng's hard-requires find_package(ZLIB). Explicit lists keep the
 #      submodules clean and the vendor contract visible in this one file.
-#   3. Vendor configuration is pinned here, not discovered: zlib rides with
-#      HAVE_UNISTD_H, libpng uses scripts/pnglibconf.h.prebuilt.
+#   3. Vendor configuration is pinned here, not discovered: zlib uses
+#      HAVE_UNISTD_H on Unix and MinGW, libpng uses scripts/pnglibconf.h.prebuilt.
 #
 # libjpeg-turbo is not here on purpose. Nothing consumes it yet, and it is the
 # heaviest of the three to wire; it joins when a consumer needs JPEG.
@@ -41,8 +40,10 @@ add_library(zlib STATIC
 target_include_directories(zlib SYSTEM PUBLIC ${zlib_dir})
 # The in-tree zconf.h derives Z_HAVE_UNISTD_H from HAVE_UNISTD_H, and every
 # consumer compiles against that header, so the definition rides publicly.
-target_compile_definitions(zlib PUBLIC HAVE_UNISTD_H)
-target_compile_options(zlib PRIVATE -w -Wno-error)
+if(NOT WIN32 OR MINGW)
+    target_compile_definitions(zlib PUBLIC HAVE_UNISTD_H)
+endif()
+target_compile_options(zlib PRIVATE ${VISOR_VENDOR_WARNING_OPTIONS})
 
 # --- libpng (image/libpng): 15 library sources; pngtest.c stays out, it is
 #     upstream's own self-test program, not library code ---
@@ -68,7 +69,7 @@ add_library(png STATIC
 target_include_directories(png
     SYSTEM PUBLIC ${CMAKE_CURRENT_BINARY_DIR}/libpng ${libpng_dir})
 target_link_libraries(png PUBLIC zlib)
-target_compile_options(png PRIVATE -w -Wno-error)
+target_compile_options(png PRIVATE ${VISOR_VENDOR_WARNING_OPTIONS})
 
 # The one name a consumer links. The decoder adapter lands here next, so a
 # caller says "I want image decoding" once instead of naming two vendor libs.

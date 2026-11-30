@@ -170,6 +170,11 @@ file(GLOB_RECURSE VISOR_TIDY_SOURCES CONFIGURE_DEPENDS
 if(VISOR_CLANG_TIDY AND UNIX)
     # Win32-only files have no compile commands in this build.
     list(FILTER VISOR_TIDY_SOURCES EXCLUDE REGEX "/(bindings/win32/|examples/win32_window_smoke\\.cpp$)")
+    # The png example builds only under the image_png profile: the default
+    # configure gives it no compile command and no libpng include path, so
+    # tidy would parse it without its flags and report png.h as missing (CI
+    # checks out without the submodules, so the path never exists there).
+    list(FILTER VISOR_TIDY_SOURCES EXCLUDE REGEX "/examples/png_roundtrip\\.cpp$")
     # The fan-out lives in run_tidy.sh: one clang-tidy process per file
     # across every core, where a single process walks the whole list in
     # series and pins one core for minutes. The list rides in a generated

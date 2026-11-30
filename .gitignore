@@ -8,5 +8,5 @@ __pycache__/
 .mcp.json
 CLAUDE.md
 visor_first_frame.pbm
-build-tsan/
+build-*/
 visor.local.toml

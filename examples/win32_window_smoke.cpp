@@ -1,10 +1,10 @@
 #include "visor/bindings/win32/win32_window_host.hpp"
 
 #ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
+#    define WIN32_LEAN_AND_MEAN
 #endif
 #ifndef NOMINMAX
-#define NOMINMAX
+#    define NOMINMAX
 #endif
 #include <windows.h>
 
@@ -56,8 +56,7 @@ bool check_pointer(const HostTable& table, HWND window) noexcept {
 
 bool check_keyboard(const HostTable& table, HWND window) noexcept {
     if (!::PostMessageW(window, WM_KEYDOWN, VK_TAB, 0) ||
-        !::PostMessageW(window, WM_KEYUP, VK_TAB, 0) ||
-        !::PostMessageW(window, WM_CHAR, L'A', 0)) {
+        !::PostMessageW(window, WM_KEYUP, VK_TAB, 0) || !::PostMessageW(window, WM_CHAR, L'A', 0)) {
         return false;
     }
     bool press = false;

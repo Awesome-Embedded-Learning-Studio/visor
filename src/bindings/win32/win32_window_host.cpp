@@ -4,10 +4,10 @@
 #include "visor/canvas/pixel_convert.hpp"
 
 #ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
+#    define WIN32_LEAN_AND_MEAN
 #endif
 #ifndef NOMINMAX
-#define NOMINMAX
+#    define NOMINMAX
 #endif
 #include <windows.h>
 #include <windowsx.h>
@@ -23,24 +23,37 @@ namespace {
 constexpr wchar_t kWindowClass[] = L"AELS.Visor.Window";
 constexpr DWORD kWindowStyle = WS_OVERLAPPEDWINDOW;
 
-bool key_held(int key) noexcept { return ::GetKeyState(key) < 0; }
+bool key_held(int key) noexcept {
+    return ::GetKeyState(key) < 0;
+}
 
 Modifiers modifiers() noexcept {
-    return {.shift = key_held(VK_SHIFT), .ctrl = key_held(VK_CONTROL), .alt = key_held(VK_MENU),
+    return {.shift = key_held(VK_SHIFT),
+            .ctrl = key_held(VK_CONTROL),
+            .alt = key_held(VK_MENU),
             .super = key_held(VK_LWIN) || key_held(VK_RWIN)};
 }
 
 std::uint32_t named_key(WPARAM key) noexcept {
     switch (key) {
-        case VK_BACK: return kKeyBackspace;
-        case VK_TAB: return kKeyTab;
-        case VK_RETURN: return kKeyEnter;
-        case VK_SPACE: return kCharSpace;
-        case VK_UP: return kKeyUp;
-        case VK_DOWN: return kKeyDown;
-        case VK_LEFT: return kKeyLeft;
-        case VK_RIGHT: return kKeyRight;
-        default: return 0;
+        case VK_BACK:
+            return kKeyBackspace;
+        case VK_TAB:
+            return kKeyTab;
+        case VK_RETURN:
+            return kKeyEnter;
+        case VK_SPACE:
+            return kCharSpace;
+        case VK_UP:
+            return kKeyUp;
+        case VK_DOWN:
+            return kKeyDown;
+        case VK_LEFT:
+            return kKeyLeft;
+        case VK_RIGHT:
+            return kKeyRight;
+        default:
+            return 0;
     }
 }
 
@@ -75,9 +88,7 @@ struct Win32WindowHost::State {
     int pending_wheel_x = 0;
     int pending_wheel_y = 0;
 
-    void enqueue(Event event) noexcept {
-        [[maybe_unused]] const bool queued = events.push(event);
-    }
+    void enqueue(Event event) noexcept { [[maybe_unused]] const bool queued = events.push(event); }
 
     base::PointI logical_point(POINT point) const noexcept {
         RECT client{};
@@ -89,11 +100,11 @@ struct Win32WindowHost::State {
     void flush(const FlushRegion& region) noexcept {
         const auto& [pos, extent] = region.rect;
         if (window == nullptr || region.pixels == nullptr || region.format != format ||
-            extent.w <= 0 || extent.h <= 0 || pos.x < 0 || pos.y < 0 ||
-            pos.x > size.w - extent.w || pos.y > size.h - extent.h ||
+            extent.w <= 0 || extent.h <= 0 || pos.x < 0 || pos.y < 0 || pos.x > size.w - extent.w ||
+            pos.y > size.h - extent.h ||
             region.stride_bytes < row_bytes(format, static_cast<std::size_t>(extent.w)) ||
-            region.stride_bytes > std::numeric_limits<std::size_t>::max() /
-                                      static_cast<std::size_t>(extent.h)) {
+            region.stride_bytes >
+                std::numeric_limits<std::size_t>::max() / static_cast<std::size_t>(extent.h)) {
             return;
         }
         for (int y = 0; y < extent.h; ++y) {
@@ -146,8 +157,9 @@ struct Win32WindowHost::State {
     }
 
     void pointer_button(UINT message, base::PointI point) noexcept {
-        const std::uint32_t button = message == WM_LBUTTONDOWN || message == WM_LBUTTONUP ? 1U :
-                                     message == WM_MBUTTONDOWN || message == WM_MBUTTONUP ? 2U : 3U;
+        const std::uint32_t button = message == WM_LBUTTONDOWN || message == WM_LBUTTONUP   ? 1U
+                                     : message == WM_MBUTTONDOWN || message == WM_MBUTTONUP ? 2U
+                                                                                            : 3U;
         if (message == WM_LBUTTONDOWN || message == WM_MBUTTONDOWN || message == WM_RBUTTONDOWN) {
             // The router handles one active press, even if several buttons are held.
             if (held_button == 0) {
@@ -175,8 +187,10 @@ struct Win32WindowHost::State {
         const int detents = pending / WHEEL_DELTA;
         pending %= WHEEL_DELTA;
         if (detents != 0) {
-            enqueue(PointerWheel{.dx = horizontal ? detents : 0, .dy = horizontal ? 0 : detents,
-                                 .pos = logical_point(point), .modifiers = modifiers()});
+            enqueue(PointerWheel{.dx = horizontal ? detents : 0,
+                                 .dy = horizontal ? 0 : detents,
+                                 .pos = logical_point(point),
+                                 .modifiers = modifiers()});
         }
     }
 
@@ -208,7 +222,8 @@ struct Win32WindowHost::State {
             case WM_ERASEBKGND:
                 return 1;
             case WM_MOUSEMOVE:
-                enqueue(PointerMove{.pos = logical_point({GET_X_LPARAM(data), GET_Y_LPARAM(data)})});
+                enqueue(
+                    PointerMove{.pos = logical_point({GET_X_LPARAM(data), GET_Y_LPARAM(data)})});
                 return 0;
             case WM_LBUTTONDOWN:
             case WM_LBUTTONUP:
@@ -265,8 +280,8 @@ struct Win32WindowHost::State {
             state->window = handle;
         }
         auto* state = reinterpret_cast<State*>(::GetWindowLongPtrW(handle, GWLP_USERDATA));
-        return state != nullptr ? state->handle_message(handle, message, word, data) :
-                                  ::DefWindowProcW(handle, message, word, data);
+        return state != nullptr ? state->handle_message(handle, message, word, data)
+                                : ::DefWindowProcW(handle, message, word, data);
     }
 };
 
@@ -288,7 +303,8 @@ bool Win32WindowHost::open(const wchar_t* title, base::SizeI size, int scale,
     if (state == nullptr) {
         return false;
     }
-    state->frame.reset(new (std::nothrow) std::uint32_t[static_cast<std::size_t>(size.w) * size.h]{});
+    state->frame.reset(new (std::nothrow)
+                           std::uint32_t[static_cast<std::size_t>(size.w) * size.h]{});
     if (state->frame == nullptr) {
         return false;
     }
@@ -309,10 +325,10 @@ bool Win32WindowHost::open(const wchar_t* title, base::SizeI size, int scale,
     if (!::AdjustWindowRectEx(&bounds, kWindowStyle, FALSE, 0)) {
         return false;
     }
-    HWND handle = ::CreateWindowExW(0, kWindowClass, title, kWindowStyle, CW_USEDEFAULT,
-                                    CW_USEDEFAULT, bounds.right - bounds.left,
-                                    bounds.bottom - bounds.top, nullptr, nullptr, instance,
-                                    state.get());
+    HWND handle =
+        ::CreateWindowExW(0, kWindowClass, title, kWindowStyle, CW_USEDEFAULT, CW_USEDEFAULT,
+                          bounds.right - bounds.left, bounds.bottom - bounds.top, nullptr, nullptr,
+                          instance, state.get());
     if (handle == nullptr) {
         return false;
     }
@@ -326,12 +342,12 @@ HostTable Win32WindowHost::table() noexcept {
         return {};
     }
     return {
-        .flush = [](void* context, const FlushRegion& region) noexcept {
-            static_cast<State*>(context)->flush(region);
-        },
-        .poll_event = [](void* context, Event& out) noexcept {
-            return static_cast<State*>(context)->poll(out);
-        },
+        .flush =
+            [](void* context, const FlushRegion& region) noexcept {
+                static_cast<State*>(context)->flush(region);
+            },
+        .poll_event = [](void* context,
+                         Event& out) noexcept { return static_cast<State*>(context)->poll(out); },
         .clock_ms = [](void*) noexcept -> std::uint64_t { return ::GetTickCount64(); },
         .context = state_.get(),
         .info = {.screen = state_->size, .format = state_->format},

@@ -120,6 +120,66 @@ static_assert(measure_text(kDemoFont, "A", 1) == SizeI{.w = 5, .h = 6});
 static_assert(measure_text(kDemoFont, "AB", 1) == SizeI{.w = 10, .h = 6});
 static_assert(measure_text(kDemoFont, "", 1) == SizeI{.w = 0, .h = 6});
 
+// The companion the chain points at: one 3-wide kana glyph the Latin font
+// has no entry for, packed in the same generated shape. Its line height
+// differs from the base's on purpose (5 against 6): the walk keeps the
+// asked font's line grid even when a glyph comes from the companion, and
+// the cases below pin that down.
+namespace assets::kana_font {
+inline constexpr std::size_t kLineHeight = 5;
+// NOLINTNEXTLINE(modernize-avoid-c-arrays) -- verbatim fontgen output shape.
+inline constexpr std::uint8_t kBits[] = {
+    0xa0, // U+3053 'こ' row 0
+    0x60, // U+3053 'こ' row 1
+    0xc0, // U+3053 'こ' row 2
+};
+// NOLINTNEXTLINE(modernize-avoid-c-arrays) -- verbatim fontgen output shape.
+inline constexpr visor::draw::GlyphEntry kGlyphs[] = {
+    {
+        .codepoint = 0x3053,
+        .width = 3,
+        .height = 3,
+        .byte_offset = 0,
+        .advance = 4,
+        .offset_x = 0,
+        .offset_y = 1,
+    },
+};
+} // namespace assets::kana_font
+
+constexpr MonoFont kKanaFont{
+    .line_height = assets::kana_font::kLineHeight,
+    .glyphs = assets::kana_font::kGlyphs,
+    .bits = assets::kana_font::kBits,
+};
+
+// The demo font with the kana font hung beside it: the chain under test,
+// held apart from kDemoFont so the standalone judgments keep their
+// no-companion shape.
+constexpr MonoFont kChainedFont{
+    .line_height = assets::demo_font::kLineHeight,
+    .glyphs = assets::demo_font::kGlyphs,
+    .bits = assets::demo_font::kBits,
+    .fallback = &kKanaFont,
+};
+
+// The chain is judgment at compile time too: a companion hit names the
+// companion, a base hit keeps the base, and a miss down the whole chain
+// leaves the owner untouched -- owner is written on a hit only.
+static_assert([] {
+    const MonoFont* owner = nullptr;
+    const auto* const entry = kChainedFont.resolve(0x3053, &owner);
+    return entry != nullptr && entry->advance == 4 && owner == &kKanaFont;
+}());
+static_assert([] {
+    const MonoFont* owner = &kKanaFont;
+    return kChainedFont.resolve(0x41, &owner) != nullptr && owner == &kChainedFont;
+}());
+static_assert([] {
+    const MonoFont* owner = &kKanaFont;
+    return kChainedFont.resolve(0x5a, &owner) == nullptr && owner == &kKanaFont;
+}());
+
 void glyph_lookup_finds_and_misses() {
     VISOR_CHECK_EQ(kDemoFont.glyph(0x42)->advance, std::size_t{5});
     VISOR_CHECK_EQ(kDemoFont.glyph(0x4e2d)->width, std::size_t{5});
@@ -332,6 +392,88 @@ void proportional_offsets_hang_below_the_line_top() {
     VISOR_CHECK(canvas.get(PointI{7, 4}) == false); // one pixel wide, no more
 }
 
+void resolve_walks_the_chain_and_names_the_owner() {
+    // The runtime face of the compile-time judgments above, at the walk's
+    // own level: a companion hit names the companion...
+    const MonoFont* owner = nullptr;
+    const auto* const kana = kChainedFont.resolve(0x3053, &owner);
+    VISOR_CHECK(kana != nullptr);
+    VISOR_CHECK_EQ(owner, &kKanaFont);
+    VISOR_CHECK_EQ(kana->advance, std::size_t{4});
+    // ...the base hit keeps the base even with a stale owner in hand...
+    owner = &kKanaFont;
+    const auto* const latin = kChainedFont.resolve(0x41, &owner);
+    VISOR_CHECK(latin != nullptr);
+    VISOR_CHECK_EQ(latin->codepoint, std::uint32_t{0x41});
+    VISOR_CHECK_EQ(owner, &kChainedFont);
+    // ...a miss down the whole chain stays a miss and writes nothing...
+    owner = &kKanaFont;
+    VISOR_CHECK(kChainedFont.resolve(0x5a, &owner) == nullptr); // 'Z' lives nowhere on the chain
+    VISOR_CHECK_EQ(owner, &kKanaFont);
+    // ...and the owner out-param is optional, the standalone shape's call.
+    VISOR_CHECK(kDemoFont.resolve(0x41, nullptr) != nullptr);
+    VISOR_CHECK(kDemoFont.resolve(0x5a, nullptr) == nullptr);
+}
+
+void layout_carries_the_owning_font_through_placement() {
+    TextLayout layout{kChainedFont, "A\xe3\x81\x93", 1};
+    const auto base = layout.next();
+    if (!base.has_value()) {
+        VISOR_CHECK(false); // the walk owes a placement for A
+        return;
+    }
+    VISOR_CHECK_EQ(base->font, &kChainedFont); // the base served its own glyph
+    VISOR_CHECK_EQ(base->pos, (PointI{0, 0}));
+    const auto kana = layout.next();
+    if (!kana.has_value()) {
+        VISOR_CHECK(false); // and one more, served by the companion
+        return;
+    }
+    VISOR_CHECK_EQ(kana->font, &kKanaFont); // the companion supplied this glyph
+    VISOR_CHECK_EQ(kana->glyph->codepoint, std::uint32_t{0x3053});
+    VISOR_CHECK_EQ(kana->pos, (PointI{5, 1})); // pen past A; offset_y rides the base's grid
+    VISOR_CHECK_EQ(layout.pen_x(), 9);         // the companion's advance moved the pen
+    VISOR_CHECK(!layout.next().has_value());
+}
+
+void measure_counts_the_chain_not_just_the_base() {
+    // Without the companion the kana codepoint is skipped outright and the
+    // line measures empty; with it, the companion's advance counts.
+    VISOR_CHECK_EQ(measure_text(kDemoFont, "\xe3\x81\x93", 1), (SizeI{.w = 0, .h = 6}));
+    VISOR_CHECK_EQ(measure_text(kChainedFont, "\xe3\x81\x93", 1), (SizeI{.w = 4, .h = 6}));
+    // The line grid still rides the asked font: height is the base's 6,
+    // never the companion's 5.
+    VISOR_CHECK_EQ(measure_text(kChainedFont, "A\xe3\x81\x93", 1), (SizeI{.w = 9, .h = 6}));
+}
+
+void draw_text_paints_the_companion_glyph_from_its_owner() {
+    // The end-to-end face of the chain: draw_text blits with the owner the
+    // placement names, so the kana's rows come from the companion's bits
+    // while the pen and the line grid stay the base font's business.
+    Canvas<SizeI{.w = 16, .h = 8}> canvas;
+    canvas.set_clear(false);
+    const visor::ui::CanvasPainter painter{canvas};
+    draw_text(painter, PointI{2, 1}, kChainedFont, "A\xe3\x81\x93", ColorRole::Foreground, 1);
+    // A lands from the base at the pen (2,1): its row 0 is 0x60, so canvas
+    // (3,1) and (4,1) carry ink and the cell's own column stays dark.
+    VISOR_CHECK(canvas.get(PointI{3, 1}) == true);
+    VISOR_CHECK(canvas.get(PointI{4, 1}) == true);
+    VISOR_CHECK(canvas.get(PointI{2, 1}) == false);
+    // The kana lands at canvas x = 2 + 5 = 7, y = 1 + offset_y 1 = 2.
+    // Companion row 0 (0xa0) lights glyph columns 0 and 2.
+    VISOR_CHECK(canvas.get(PointI{7, 2}) == true);
+    VISOR_CHECK(canvas.get(PointI{8, 2}) == false);
+    VISOR_CHECK(canvas.get(PointI{9, 2}) == true);
+    // Row 1 (0x60) lights columns 1 and 2; column 0 stays dark.
+    VISOR_CHECK(canvas.get(PointI{7, 3}) == false);
+    VISOR_CHECK(canvas.get(PointI{8, 3}) == true);
+    VISOR_CHECK(canvas.get(PointI{9, 3}) == true);
+    // Row 2 (0xc0) lights columns 0 and 1.
+    VISOR_CHECK(canvas.get(PointI{7, 4}) == true);
+    VISOR_CHECK(canvas.get(PointI{8, 4}) == true);
+    VISOR_CHECK(canvas.get(PointI{9, 4}) == false);
+}
+
 } // namespace
 
 // NOLINTNEXTLINE(misc-use-internal-linkage) -- registry entry, called from main.cpp.
@@ -349,4 +491,8 @@ void run_font_tests() {
     draw_text_matches_strip_replay();
     draw_text_skips_invalid_bytes();
     proportional_offsets_hang_below_the_line_top();
+    resolve_walks_the_chain_and_names_the_owner();
+    layout_carries_the_owning_font_through_placement();
+    measure_counts_the_chain_not_just_the_base();
+    draw_text_paints_the_companion_glyph_from_its_owner();
 }

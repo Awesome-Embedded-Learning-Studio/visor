@@ -120,7 +120,7 @@ keymap 的文件描述符咱们看它的下场，合成器递来就关掉不读�
 
 ## 判例：纯逻辑的半边
 
-`tests/wayland_tests.cpp` 守翻译层与节拍器，不需要任何显示环境。节拍器的边界判据咱们直接看断言：
+`tests/bindings/wayland_tests.cpp` 守翻译层与节拍器，不需要任何显示环境。节拍器的边界判据咱们直接看断言：
 
 ```cpp
 KeyRepeat repeat;

@@ -206,7 +206,7 @@ constexpr unsigned int kWheelRight = 7;
 
 ## 判例
 
-你打开 `tests/event_tests.cpp`，第一句就是 `static_assert(std::variant_size_v<Event> == 6);`。事件表少一个词或多一个词，编译停在这里，不用等运行。
+你打开 `tests/ui/event_tests.cpp`，第一句就是 `static_assert(std::variant_size_v<Event> == 6);`。事件表少一个词或多一个词，编译停在这里，不用等运行。
 
 你顺着滚轮那一段往下读。前面那四步在判例里逐条对，断言盯三件事。在 (2,2) 滚一格时，根收到，目标计数仍是 1，归属不动。在 (200,200) 滚一格时，词被丢掉。在 (2,2) 松手时，抬起仍送给目标，归属才清空。
 
@@ -214,7 +214,7 @@ constexpr unsigned int kWheelRight = 7;
 
 我们按按钮逐个查符号。4 给 `dy` 为 -1，5 给 +1，6 给 `dx` 为 -1，7 给 +1，按钮 4 的释放没有词。同一段还查了掩码：按钮 1 按下带 ShiftMask 时 `modifiers.shift` 为真，按钮 4 按下带 ControlMask 时滚轮的 `modifiers.ctrl` 为真、`shift` 为假。滚轮没有单独查位置，按钮 1 的按下位置查了 (12,34)。
 
-你在 `tests/cinux_tests.cpp` 里把 `WireKey` 的 shift 与 ctrl 同时置真，翻译出来的 `KeyDown` 两个标志都为真，`alt` 与 `super` 为假。判例就靠它说明 shift 与 ctrl 的来源、super 的缺席，以及键码走 ASCII 码点这一路。
+你在 `tests/bindings/cinux_tests.cpp` 里把 `WireKey` 的 shift 与 ctrl 同时置真，翻译出来的 `KeyDown` 两个标志都为真，`alt` 与 `super` 为假。判例就靠它说明 shift 与 ctrl 的来源、super 的缺席，以及键码走 ASCII 码点这一路。
 
 我们把六个词一起喂给离屏宿主，顺序出队，每个词自己的字段都对得上。滚轮这个词查 `dx` 为 1、`dy` 为 -2、位置为 (9,10)、`ctrl` 为真。同一个文件里还有 `has_clock` 的两条路：空表返回假，离屏宿主的表返回真，而它的时钟读数从 0 开始。
 

@@ -42,7 +42,7 @@ static_assert(Arithmetic<int> && Arithmetic<float> && Arithmetic<double>);
 
 ## Point：先写测试，再写实现
 
-我们按测试先行的节奏来。新建 `tests/point_tests.cpp`，登记进 `cases.hpp` 与 `main.cpp`，再新建 `tests/rect_tests.cpp` 给矩形用。这一批的测试我们先写，构建时 `include/visor/base/geometry/` 下的头文件还不存在，ctest 在编译这一步就红掉。这就是我们要的红：它证明测试确实在先。
+我们按测试先行的节奏来。新建 `tests/base/point_tests.cpp`，登记进 `cases.hpp` 与 `main.cpp`，再新建 `tests/base/rect_tests.cpp` 给矩形用。这一批的测试我们先写，构建时 `include/visor/base/geometry/` 下的头文件还不存在，ctest 在编译这一步就红掉。这就是我们要的红：它证明测试确实在先。
 
 ### 一次关于指名初始化的课
 
@@ -110,7 +110,7 @@ struct Point {
 
 ### 测试里的括号课
 
-`tests/point_tests.cpp` 开头一段：
+`tests/base/point_tests.cpp` 开头一段：
 
 ```cpp
 void run_point_tests() {
@@ -142,7 +142,7 @@ void run_point_tests() {
 
 ## 让 Point 能被打印
 
-测试失败时要打印坐标，逐字段手写太啰嗦。`include/visor/base/debugging/point_format.hpp` 给 `Point` 特化了 `std::formatter`（标准库格式化的扩展点：特化之后 `std::print` 与 `std::format` 就认得这个类型）：
+测试失败时要打印坐标，逐字段手写太啰嗦。`tests/base/point_format.hpp` 给 `Point` 特化了 `std::formatter`（标准库格式化的扩展点：特化之后 `std::print` 与 `std::format` 就认得这个类型）：
 
 ```cpp
 /// Formatting support for visor::base::Point: std::print("{}", p) and std::format("{}", p)
@@ -267,7 +267,7 @@ template <Arithmetic T>
 
 ## 试金石用例
 
-`tests/rect_tests.cpp` 把语义逐条检验。空矩形的部分：
+`tests/base/rect_tests.cpp` 把语义逐条检验。空矩形的部分：
 
 ```cpp
     // Emptiness: a default rect and any w/h <= 0 mean empty, no sign flipping.
@@ -324,7 +324,7 @@ ctest --test-dir build --output-on-failure
 
 `visor.tests` 通过，`point` 与 `rect` 两组用例都在其中。
 
-再做一次红绿实验，亲手摸一下试金石。编辑 `tests/rect_tests.cpp`，把共享右边界那条断言的期望反转：
+再做一次红绿实验，亲手摸一下试金石。编辑 `tests/base/rect_tests.cpp`，把共享右边界那条断言的期望反转：
 
 ```cpp
     VISOR_CHECK(
@@ -334,7 +334,7 @@ ctest --test-dir build --output-on-failure
 重新构建并跑测试，你会看到一行类似这样的输出：
 
 ```
-FAIL tests/rect_tests.cpp:54 !intersect(a, (RectI{.pos = PointI{10, 0}, ...
+FAIL tests/base/rect_tests.cpp:54 !intersect(a, (RectI{.pos = PointI{10, 0}, ...
 ```
 
 退出码非零，CTest 报 `visor.tests` 失败。这就是断言框架在说话：文件、行号、表达式原文都在。把 `!` 去掉，再跑一次回到绿。以后每一章出问题，你都会与这行输出打交道。

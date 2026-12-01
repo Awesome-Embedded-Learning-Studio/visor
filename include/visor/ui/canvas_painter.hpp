@@ -11,12 +11,16 @@
 #include "visor/base/geometry/size.hpp"
 #include "visor/base/helpers/rect_helper.hpp"
 #include "visor/canvas/color.hpp"
+#include "visor/canvas/pixel_convert.hpp"
+#include "visor/canvas/pixel_traits.hpp"
+#include "visor/draw/coverage_bitmap.hpp"
 #include "visor/draw/mono_bitmap.hpp"
 #include "visor/draw/pen.hpp"
 #include "visor/ui/painter.hpp"
 #include "visor/ui/theme.hpp"
 
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 
@@ -140,6 +144,17 @@ class CanvasPainter final : public Painter {
         bitmap_with(at, source, CanvasT::Traits::from_ink(ink), scale);
     }
 
+    /** @brief Blends a coverage mask into the canvas in the resolved role's color. */
+    void draw_coverage(base::PointI at, const draw::CoverageBitmap& source,
+                       canvas::ColorRole role) const noexcept override {
+        if constexpr (std::same_as<typename CanvasT::Traits, canvas::Rgb565Traits> ||
+                      std::same_as<typename CanvasT::Traits, canvas::Xrgb8888Traits>) {
+            coverage_with(at, source, pixel(role));
+        } else {
+            Painter::draw_coverage(at, source, role);
+        }
+    }
+
     /** @brief Paints one pixel in the role's resolved pixel. */
     void plot(base::PointI at, canvas::ColorRole role) const noexcept override {
         plot_with(at, pixel(role));
@@ -151,6 +166,48 @@ class CanvasPainter final : public Painter {
     }
 
   private:
+    [[nodiscard]] static std::uint32_t rgb_word(Pixel value) noexcept {
+        if constexpr (std::same_as<typename CanvasT::Traits, canvas::Rgb565Traits>) {
+            return canvas::rgb565_to_xrgb8888(value);
+        } else {
+            return value;
+        }
+    }
+
+    [[nodiscard]] static canvas::Ink mix(std::uint32_t ink, std::uint32_t background,
+                                         std::uint32_t coverage) noexcept {
+        constexpr std::uint32_t opaque = 255;
+        const auto channel = [=](unsigned shift) {
+            const auto fg = (ink >> shift) & opaque;
+            const auto bg = (background >> shift) & opaque;
+            return ((fg * coverage) + (bg * (opaque - coverage)) + (opaque / 2)) / opaque;
+        };
+        return canvas::Ink::from_rgb((channel(16U) << 16U) | (channel(8U) << 8U) | channel(0U));
+    }
+
+    void coverage_with(base::PointI at, const draw::CoverageBitmap& source,
+                       Pixel ink) const noexcept {
+        const auto visible = base::intersect(base::RectI{.pos = at, .size = source.size}, window_);
+        if (visible.is_empty()) {
+            return;
+        }
+        const auto buffer = shift_to_buffer(visible);
+        const auto foreground = rgb_word(ink);
+        const int source_x = visible.pos.x - at.x;
+        for (int y = 0; y < visible.size.h; ++y) {
+            const auto row =
+                source.row(visible.pos.y - at.y + y).subspan(static_cast<std::size_t>(source_x));
+            for (int x = 0; x < visible.size.w; ++x) {
+                const auto coverage = row[static_cast<std::size_t>(x)];
+                if (coverage != 0) {
+                    const base::PointI point{buffer.pos.x + x, buffer.pos.y + y};
+                    const auto blended = mix(foreground, rgb_word(canvas_.get(point)), coverage);
+                    static_cast<void>(canvas_.set(point, CanvasT::Traits::from_ink(blended)));
+                }
+            }
+        }
+    }
+
     /**
      * The one stroke per verb, in the target's own pixel: both public
      * lanes -- the theme's precomputed table and the raw-ink traits fold --

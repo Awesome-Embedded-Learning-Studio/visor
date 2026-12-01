@@ -267,7 +267,7 @@ ctest --test-dir build --output-on-failure
 
 `host` 全部用例通过，PBM 往返也在里面。
 
-再亲手看一眼那个文件。编辑 `tests/host_tests.cpp`，把最后删文件的一行临时注释掉：
+再亲手看一眼那个文件。编辑 `tests/bindings/host_tests.cpp`，把最后删文件的一行临时注释掉：
 
 ```cpp
     // VISOR_CHECK(std::filesystem::remove(path));

@@ -1,6 +1,6 @@
 # visor
 
-取模工具 + 跨宿主 GUI 框架。同一份 GUI 核心按构建配置运行于四类环境：裸机 MCU 加单色 OLED、裸机 MCU 加 SPI 彩屏、Cinux（作者的 x86-64 教学操作系统）、桌面宿主。语言 C++23，禁异常、禁 RTTI，全程零第三方依赖。配套的取模工具把汉字与图片转成点阵数组，最终工具界面用本框架自己写。
+取模工具 + 跨宿主 GUI 框架。同一份 GUI 核心按构建配置运行于四类环境：裸机 MCU 加单色 OLED、裸机 MCU 加 SPI 彩屏、Cinux（作者的 x86-64 教学操作系统）、桌面宿主。语言 C++23，禁异常、禁 RTTI，核心无第三方依赖。配套的取模工具把汉字与图片转成点阵数组，最终工具界面用本框架自己写。
 
 这是一个从零教学工程：不 fork 现成仓库当起点，正文就是框架从零搭起来的过程本身，配[中文跟跑教程](document/tutorials/01-skeleton.md)。我们按批次推进，每批测试全部通过才算完成，批与批的推进记录收在[教程目录](document/tutorials/README.md)。
 
@@ -70,6 +70,40 @@ VISOR_CHECK_JOBS=4 scripts/checks/acceptance.sh
 ```
 
 同一条验收的 quick lane 也在 CI 里跑（[.github/workflows/visor-check.yml](.github/workflows/visor-check.yml)，Arch 容器，push 与 PR 触发）。
+
+## 桌面字体
+
+桌面字体模块默认关闭。安装 FreeType 开发库后，用 `pc-fonts` 配置档启用。其它配置档可以在个人覆盖的 `[features]` 中设置 `desktop_fonts = true`。
+
+```bash
+cmake -S . -B build-fonts -G Ninja -DVISOR_PROFILE=pc-fonts -DVISOR_LOCAL_CONFIG=OFF
+cmake --build build-fonts --target visor.desktop_font_tests
+ctest --test-dir build-fonts --output-on-failure -R '^visor\.desktop_font_tests$'
+```
+
+下游 CMake 目标链接 `visor.ui`。应用启动时注册字体文件，并让应用级 `FontDatabase` 的生命周期覆盖使用它的标签。
+
+```cpp
+#include <array>
+#include <string_view>
+
+#include "visor/desktop/font.hpp"
+#include "visor/ui/widgets/label/label.hpp"
+
+visor::desktop::FontDatabase fonts;
+auto latin = fonts.add_file("assets/Latin-Regular.ttf", "UI");
+auto chinese = fonts.add_file("assets/Chinese-Regular.otf", "UI CJK");
+if (!latin || !chinese) {
+    return 1;
+}
+
+fonts.set_default_family("UI");
+constexpr std::array fallbacks{std::string_view{"UI CJK"}};
+fonts.set_fallback_families(fallbacks);
+visor::ui::Label title{fonts, {12, 8}, "Settings 设置", {.family = "UI", .pixel_size = 20}};
+```
+
+`ui::Label` 的桌面字体构造方式支持中英横排、显式换行和设备缩放，按注册的字族与字重匹配字体。字形覆盖率在 XRGB8888 和 RGB565 画布上混合。当前字体来源为应用注册文件，系统字库发现和复杂塑形留待后续。生成的点阵字体继续用 `ui::Label` 的 `MonoFont` 构造方式。
 
 ## Windows 控件演示
 

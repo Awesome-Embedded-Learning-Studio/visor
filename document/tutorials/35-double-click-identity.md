@@ -190,9 +190,9 @@ void dispatch_event(Widget& root, InputRouter& input, const host::Event& event,
 
 ## 判例
 
-你看 `tests/id_session_tests.cpp`，它验编号序列：默认从 1 起，两个实例各自从 1 起。`uint8` 的 255 之后是 1，`uint16` 的 0 起手也跳过零，`uint64` 照常计数。两个自定义生成器按各自的步子走，概念静态断言逐条成立。
+你看 `tests/base/id_session_tests.cpp`，它验编号序列：默认从 1 起，两个实例各自从 1 起。`uint8` 的 255 之后是 1，`uint16` 的 0 起手也跳过零，`uint64` 照常计数。两个自定义生成器按各自的步子走，概念静态断言逐条成立。
 
-你再看 `tests/double_click_tests.cpp`，它用一个只数回调的 `ClickSpy`，把上面每一条规则都走一遍。普通一对与窗口边界各有一组，500 与 501 分两边。换控件一组，每轴 4 与 5 像素也各有一组。右键、无时钟、时钟回绕各有一组，拖出控件与按空处也各有一组。三连击与身份也在里面。身份那一组是这一章独有的：
+你再看 `tests/ui/double_click_tests.cpp`，它用一个只数回调的 `ClickSpy`，把上面每一条规则都走一遍。普通一对与窗口边界各有一组，500 与 501 分两边。换控件一组，每轴 4 与 5 像素也各有一组。右键、无时钟、时钟回绕各有一组，拖出控件与按空处也各有一组。三连击与身份也在里面。身份那一组是这一章独有的：
 
 ```cpp
 {
@@ -235,7 +235,7 @@ cmake --build build --parallel 4
 ./build/tests/visor.tests
 ```
 
-你跑通时看不到任何输出，退出码为 0。失败时测试框架会打印 `FAIL tests/double_click_tests.cpp:行号 表达式`，退出码变成 1。
+你跑通时看不到任何输出，退出码为 0。失败时测试框架会打印 `FAIL tests/ui/double_click_tests.cpp:行号 表达式`，退出码变成 1。
 
 整份验收我们用一条命令跑完：
 

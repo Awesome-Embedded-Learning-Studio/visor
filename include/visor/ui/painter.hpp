@@ -9,6 +9,7 @@
 #include "visor/base/geometry/point.hpp"
 #include "visor/base/geometry/rect.hpp"
 #include "visor/canvas/color.hpp"
+#include "visor/draw/coverage_bitmap.hpp"
 #include "visor/draw/mono_bitmap.hpp"
 #include "visor/ui/theme.hpp"
 
@@ -91,6 +92,23 @@ class Painter {
      */
     virtual void fill_rounded(base::RectI area, canvas::Ink ink,
                               const CornerRadius& radius) const noexcept = 0;
+
+    /** @brief Paints a coverage mask. By default coverage of at least half is opaque. */
+    virtual void draw_coverage(base::PointI at, const draw::CoverageBitmap& source,
+                               canvas::ColorRole role) const noexcept {
+        constexpr std::uint8_t half_coverage = 128;
+        if (source.size.w <= 0) {
+            return;
+        }
+        for (int y = 0; y < source.size.h; ++y) {
+            const auto row = source.row(y);
+            for (int x = 0; x < source.size.w; ++x) {
+                if (row[static_cast<std::size_t>(x)] >= half_coverage) {
+                    plot({at.x + x, at.y + y}, role);
+                }
+            }
+        }
+    }
 
   protected:
     // Non-virtual and protected: implementations are owned by their creator, never

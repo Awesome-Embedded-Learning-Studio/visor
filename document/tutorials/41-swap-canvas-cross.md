@@ -55,7 +55,7 @@ class SwapCanvas {
 
 ## 整幅两轮：逐像素对参考
 
-`tests/render_tests.cpp` 的换向判例沿用第三十九章的关卡场景，20x20 的画面、单色预设。咱们看整幅形状那段。两个标记都改成暗色，开场只亮尾标记，然后把整屏申报成黑底：
+`tests/rendering/render_tests.cpp` 的换向判例沿用第三十九章的关卡场景，20x20 的画面、单色预设。咱们看整幅形状那段。两个标记都改成暗色，开场只亮尾标记，然后把整屏申报成黑底：
 
 ```cpp
 GateScene scene{&visor::ui::kLightTheme};
@@ -93,7 +93,7 @@ VISOR_CHECK(!buffers.get(PointI{13, 2}));
 
 ## 探针：全部层喂给交叉编译器
 
-咱们换一条线：真 SPI 彩屏与 Cinux 两条验收线的目标硬件都不是桌面 x86，核心代码得证明自己在别的架构上编得过。这一批立了两个文件。`tests/cross_probe.cpp` 是探针，文件头的注释把自己的站位说清：
+咱们换一条线：真 SPI 彩屏与 Cinux 两条验收线的目标硬件都不是桌面 x86，核心代码得证明自己在别的架构上编得过。这一批立了两个文件。`tests/toolchain/cross_probe.cpp` 是探针，文件头的注释把自己的站位说清：
 
 ```cpp
 // A cross-compilation probe: the layers a Cinux build links, exercised for
@@ -134,7 +134,7 @@ bool exercise_canvas_family() {
 
 ## 候选表、退出码与大声失败
 
-`tests/cross_tests.cpp` 是驱动探针的判例。咱们把工具链的找法也看一眼，判例不写死，按候选表从上往下找：
+`tests/toolchain/cross_tests.cpp` 是驱动探针的判例。咱们把工具链的找法也看一眼，判例不写死，按候选表从上往下找：
 
 ```cpp
 const std::array<const char*, 3> candidates = {
@@ -179,7 +179,7 @@ return WEXITSTATUS(status); // NOLINT(misc-include-cleaner)
 
 ```bash
 /opt/arm-gnu-toolchain/bin/arm-none-linux-gnueabihf-g++ -std=c++23 -fno-exceptions -fno-rtti \
-  -Wall -Wextra -Werror -I include -c tests/cross_probe.cpp -o /tmp/probe.o && file /tmp/probe.o
+  -Wall -Wextra -Werror -I include -c tests/toolchain/cross_probe.cpp -o /tmp/probe.o && file /tmp/probe.o
 ```
 
 咱们这次跑出来的末行是：

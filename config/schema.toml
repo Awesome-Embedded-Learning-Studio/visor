@@ -18,6 +18,11 @@ hosts = [
 test_hosts = ["offscreen", "posix", "cinux", "evdev", "x11", "wayland"]
 
 [[features]]
+name = "desktop_fonts"
+default = false
+doc = "Build the desktop font database, text layout, and label with FreeType."
+
+[[features]]
 name = "tests"
 default = true
 doc = "Build the judgment suites under tests/."

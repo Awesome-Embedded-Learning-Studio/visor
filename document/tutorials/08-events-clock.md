@@ -217,7 +217,7 @@ ctest --test-dir build --output-on-failure
 VISOR_CHECK_JOBS=4 scripts/checks/acceptance.sh
 ```
 
-再做一次红绿实验，亲手摸回绕。编辑 `tests/host_tests.cpp`，把回绕那段的方向反过来，用绝对值比较代替无符号减法：
+再做一次红绿实验，亲手摸回绕。编辑 `tests/bindings/host_tests.cpp`，把回绕那段的方向反过来，用绝对值比较代替无符号减法：
 
 ```cpp
     VISOR_CHECK(then < now);

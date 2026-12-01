@@ -204,7 +204,7 @@ ctest --test-dir build --output-on-failure
 
 `canvas` 全部用例通过。
 
-做一次换宽实验，亲手验证你对位布局的掌握。编辑 `tests/canvas_tests.cpp`，把 `OddWidthCanvas` 的宽度从 13 改成 12：
+做一次换宽实验，亲手验证你对位布局的掌握。编辑 `tests/rendering/canvas_tests.cpp`，把 `OddWidthCanvas` 的宽度从 13 改成 12：
 
 ```cpp
     using OddWidthCanvas = Canvas<SizeI{.w = 12, .h = 5}>;

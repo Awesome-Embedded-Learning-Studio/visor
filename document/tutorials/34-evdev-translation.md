@@ -185,7 +185,7 @@ std::optional<std::uint32_t> named_key(std::uint16_t code) noexcept {
 
 ## 判例
 
-判例住 `tests/evdev_tests.cpp`，走的是合成词，不打开任何设备。你打开文件会看到 `key(code, value)` 与 `rel(code, value)` 两个造词的帮手，`step` 把造好的词喂给一个 `EvdevState`。
+判例住 `tests/bindings/evdev_tests.cpp`，走的是合成词，不打开任何设备。你打开文件会看到 `key(code, value)` 与 `rel(code, value)` 两个造词的帮手，`step` 把造好的词喂给一个 `EvdevState`。
 
 第一组验修饰键。你跟着看：Shift 按下、A 按下、A 重复、A 抬起、Shift 抬起，逐条查修饰位。八个物理修饰键各按一次、松一次。最后是重叠：
 
@@ -225,7 +225,7 @@ cmake --build build --parallel 4
 ./build/tests/visor.tests
 ```
 
-你跑通时看不到任何输出，退出码为 0。任何一个判例失败，测试框架会打印 `FAIL tests/evdev_tests.cpp:行号 表达式`，退出码变成 1。
+你跑通时看不到任何输出，退出码为 0。任何一个判例失败，测试框架会打印 `FAIL tests/bindings/evdev_tests.cpp:行号 表达式`，退出码变成 1。
 
 整份验收我们用一条命令跑完，六道依次跑：
 

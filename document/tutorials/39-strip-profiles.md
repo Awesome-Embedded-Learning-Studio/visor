@@ -29,7 +29,7 @@ static constexpr std::size_t kBufferBytes = kStrideBytes * kHeight;
 
 ## 关卡场景换角色
 
-第十一章六道判例共用一张 20x20 的测试画面。底是全屏亮，一块暗色挖孔骑在条带 0/1 边界上，两个亮点藏在条带里。这一批我们把画面原样搬进 `tests/render_tests.cpp` 的 `GateScene`，演员表升了一档，两个标记不再只是亮点，一个填 `Accent`、一个填 `Border`，挖孔明确填 `Background`：
+第十一章六道判例共用一张 20x20 的测试画面。底是全屏亮，一块暗色挖孔骑在条带 0/1 边界上，两个亮点藏在条带里。这一批我们把画面原样搬进 `tests/rendering/render_tests.cpp` 的 `GateScene`，演员表升了一档，两个标记不再只是亮点，一个填 `Accent`、一个填 `Border`，挖孔明确填 `Background`：
 
 ```cpp
 hole.fill = visor::canvas::ColorRole::Background; // the dark hole is the point

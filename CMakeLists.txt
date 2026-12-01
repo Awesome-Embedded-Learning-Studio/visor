@@ -139,6 +139,18 @@ add_library(
     src/ui/text.cpp)
 target_link_libraries(visor.ui PUBLIC visor.core)
 
+if(VISOR_ENABLE_DESKTOP_FONTS)
+    find_package(Freetype REQUIRED)
+    add_library(visor.desktop STATIC src/desktop/font_database.cpp
+                                     src/desktop/text_layout.cpp)
+    target_compile_features(visor.desktop PUBLIC cxx_std_23)
+    target_link_libraries(visor.desktop PUBLIC visor.core PRIVATE Freetype::Freetype)
+    # Label's public definition must match in every target that includes it.
+    target_compile_definitions(visor.core INTERFACE VISOR_HAS_DESKTOP_FONTS=1)
+    target_compile_features(visor.ui PUBLIC cxx_std_23)
+    target_link_libraries(visor.ui PRIVATE visor.desktop)
+endif()
+
 # Vendored codecs, only when the build asks for runtime image decoding. With
 # the switch off nothing under third_party is read, built or scanned, so the
 # default configure stays free of third-party code and a machine without the
@@ -175,6 +187,9 @@ if(VISOR_CLANG_TIDY AND UNIX)
     # tidy would parse it without its flags and report png.h as missing (CI
     # checks out without the submodules, so the path never exists there).
     list(FILTER VISOR_TIDY_SOURCES EXCLUDE REGEX "/examples/png_roundtrip\\.cpp$")
+    if(NOT VISOR_ENABLE_DESKTOP_FONTS)
+        list(FILTER VISOR_TIDY_SOURCES EXCLUDE REGEX "/(src/desktop/|tests/desktop/)")
+    endif()
     # The fan-out lives in run_tidy.sh: one clang-tidy process per file
     # across every core, where a single process walks the whole list in
     # series and pins one core for minutes. The list rides in a generated

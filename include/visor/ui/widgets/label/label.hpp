@@ -6,14 +6,23 @@
 
 #pragma once
 
+#include <memory>
 #include <string_view>
+#include <variant>
 
 #include "visor/base/geometry/point.hpp"
+#include "visor/base/geometry/size.hpp"
 #include "visor/canvas/color.hpp"
 #include "visor/draw/mono_font.hpp"
+#include "visor/ui/font/font.hpp"
+#include "visor/ui/widgets/base/text/text_content.hpp"
 #include "visor/ui/widgets/widget.hpp"
 
 namespace visor::ui {
+
+namespace detail {
+class DatabaseText;
+}
 
 /**
  * @brief Text on screen, sized by its own content.
@@ -24,18 +33,38 @@ namespace visor::ui {
  * re-measures at the same origin and resizes the box, reporting both the
  * old and the new area as owed repaint.
  *
- * Both the text and the font are views over storage the caller owns (the
- * static storage of a literal, or a generated header whose lifetime is the
- * program's) -- the whitelist discipline for every Cinux-linked layer: no
- * std::string, no heap, the control states what it is shown. A mutator may
- * hand in temporaries only if the storage they point at outlives the label.
- * Not focusable: a label states things, it takes no input.
+ * The bitmap constructor borrows text and the backing font data. Their
+ * storage must outlive its use by the label. Database-backed labels own their
+ * text and keep a reference to the application's font database.
  */
 class Label : public Widget {
   public:
+    /** @brief Owns the text and follows the application's default font. */
+    Label(base::PointI origin, std::string_view text,
+          canvas::ColorRole role = canvas::ColorRole::Foreground) noexcept;
+
     /** @brief Measures the text and bounds the label to exactly what it says. */
     Label(base::PointI origin, std::string_view text, const draw::MonoFont& font,
           canvas::ColorRole role = canvas::ColorRole::Foreground, int scale = 1) noexcept;
+
+    /** @brief Lays out owned text using the application font database, which outlives the label. */
+    Label(const FontDatabase& fonts, base::PointI origin, std::string_view text, Font font = Font(),
+          canvas::ColorRole role = canvas::ColorRole::Foreground) noexcept;
+
+    /** @brief Releases any owned text and layout. */
+    ~Label() override;
+
+    /**
+     * @brief Updates the database-backed label's outline font request and remeasures the text.
+     * @return False for labels constructed directly with a fixed bitmap font.
+     */
+    bool set_font(Font font) noexcept;
+
+    /**
+     * @brief Updates the database-backed label's outline scale in device pixels per logical pixel.
+     * @return False for labels constructed directly with a fixed bitmap font.
+     */
+    bool set_device_scale(double scale) noexcept;
 
     /**
      * @brief Re-measures and resizes at the same origin. An unchanged text
@@ -45,7 +74,7 @@ class Label : public Widget {
 
     /**
      * @brief The text the label shows.
-     * @return The view handed to the constructor or set_text.
+     * @return A view of the current text, valid until the text changes.
      */
     [[nodiscard]] std::string_view text() const noexcept;
 
@@ -54,12 +83,15 @@ class Label : public Widget {
     void on_draw(const Painter& painter) const noexcept override;
 
   private:
-    [[nodiscard]] base::RectI measured_bounds(base::PointI origin) const noexcept;
+    friend class detail::DatabaseText;
+    /** @brief Resizes at the same origin and marks the text area for repaint. */
+    void resize_to_text(base::SizeI size) noexcept;
 
-    std::string_view text_;
-    draw::MonoFont font_;
-    canvas::ColorRole role_;
-    int scale_;
+    bool apply_text_update(detail::TextUpdate update) noexcept;
+
+    // The selected implementation stays in place for the widget's lifetime.
+    std::variant<detail::BitmapText, std::unique_ptr<detail::TextContent>> storage_;
+    detail::TextContent& content_;
 };
 
 } // namespace visor::ui

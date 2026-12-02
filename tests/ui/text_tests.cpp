@@ -10,15 +10,21 @@
 #include "visor/canvas/color.hpp"
 #include "visor/canvas/pixel_traits.hpp"
 #include "visor/draw/mono_font.hpp"
+#include "visor/ui/application.hpp"
 #include "visor/ui/canvas_painter.hpp"
+#include "visor/ui/font/default_bitmap_font.hpp"
+#include "visor/ui/font/font.hpp"
 #include "visor/ui/input_router.hpp"
+#include "visor/ui/layout/text_layout.hpp"
 #include "visor/ui/primitives/rectangle/rectangle.hpp"
 #include "visor/ui/run_loop.hpp"
 #include "visor/ui/text.hpp"
+#include "visor/ui/widgets/label/label.hpp"
 #include "visor/ui/widgets/textbox/textbox.hpp"
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <string>
 #include <string_view>
 
@@ -89,6 +95,58 @@ constexpr visor::draw::MonoFont kTypeFont{
 } // namespace
 
 void run_text_tests() {
+    {
+        using visor::ui::Application;
+        using visor::ui::Label;
+        constexpr PointI origin{1, 1};
+        Label inherited{origin, "hi"};
+        Label fixed{origin, "hi", kTypeFont, visor::canvas::ColorRole::Foreground, 2};
+        VISOR_CHECK_EQ(inherited.bounds().size, (SizeI{.w = 12, .h = 7}));
+        Canvas<SizeI{.w = 14, .h = 9}> frame;
+        inherited.draw(visor::ui::CanvasPainter{frame});
+        VISOR_CHECK(frame.get({1, 1}));
+        {
+            Label temporary{origin, "hi"};
+            VISOR_CHECK_EQ(temporary.bounds(), inherited.bounds());
+        }
+        Application::set_default_bitmap_font(kTypeFont);
+        VISOR_CHECK_EQ(inherited.bounds().size, (SizeI{.w = 6, .h = 4}));
+        VISOR_CHECK_EQ(inherited.bounds().pos, origin);
+        VISOR_CHECK_EQ(fixed.bounds().size, (SizeI{.w = 12, .h = 8}));
+        Application::set_default_bitmap_font(visor::ui::kDefaultBitmapFont);
+        VISOR_CHECK_EQ(inherited.bounds().size, (SizeI{.w = 12, .h = 7}));
+    }
+    {
+        using visor::ui::FontDatabase;
+        using visor::ui::FontLoadError;
+        using visor::ui::Label;
+        using visor::ui::TextLayout;
+        FontDatabase fonts{kTypeFont};
+        if (!FontDatabase::supports_file_loading()) {
+            VISOR_CHECK(fonts.add_file("outline.ttf") ==
+                        std::unexpected(FontLoadError::Unsupported));
+        }
+        constexpr PointI origin{1, 1};
+        Label label{fonts, origin, "hi"};
+        VISOR_CHECK_EQ(label.bounds(), (RectI{.pos = origin, .size = {.w = 6, .h = 4}}));
+        VISOR_CHECK(label.set_font({.pixel_size = 18}));
+        VISOR_CHECK(label.set_device_scale(2.0));
+        label.set_text("i");
+        VISOR_CHECK_EQ(label.bounds().size, (SizeI{.w = 3, .h = 4}));
+        Canvas<SizeI{.w = 8, .h = 8}> frame;
+        label.draw(visor::ui::CanvasPainter{frame});
+        VISOR_CHECK(frame.get({1, 2}));
+        VISOR_CHECK(!frame.get({2, 2}));
+        VISOR_CHECK_EQ(fonts.cached_glyph_bytes(), 0U);
+
+        Label fixed{origin, "hi", kTypeFont, visor::canvas::ColorRole::Foreground, 2};
+        VISOR_CHECK(!fixed.set_font({}));
+        VISOR_CHECK(!fixed.set_device_scale(1.0));
+        const TextLayout layout{kTypeFont, "hi", 2};
+        VISOR_CHECK_EQ(fixed.bounds().size, layout.bounds().size);
+        VISOR_CHECK_EQ(layout.ink_bounds().size, (SizeI{.w = 10, .h = 8}));
+    }
+
     const RectI box_bounds{.pos = PointI{2, 2}, .size = SizeI{.w = 22, .h = 12}};
 
     // Typing accumulates at the caret, through the whole stack: Tab focuses

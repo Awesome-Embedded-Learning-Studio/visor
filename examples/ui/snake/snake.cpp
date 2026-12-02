@@ -1,5 +1,4 @@
 // A monochrome snake: fixed steps, buffered turns, and cell-sized repaints.
-#include "demo_font.hpp"
 
 #include "visor/base/geometry/point.hpp"
 #include "visor/base/geometry/rect.hpp"
@@ -15,6 +14,7 @@
 #include "visor/ui/canvas_painter.hpp"
 #include "visor/ui/control_style.hpp"
 #include "visor/ui/dirty_regions.hpp"
+#include "visor/ui/font/default_bitmap_font.hpp"
 #include "visor/ui/input_router.hpp"
 #include "visor/ui/painter.hpp"
 #include "visor/ui/run_loop.hpp"
@@ -44,13 +44,13 @@ using visor::base::SizeI;
 using visor::canvas::Canvas;
 using visor::canvas::ColorRole;
 using visor::canvas::Ink;
-using visor::examples::kDemoFont;
 using visor::host::KeyDown;
 using visor::host::OffscreenHost;
 using visor::ui::CanvasPainter;
 using visor::ui::CornerRadius;
 using visor::ui::DirtyRegions;
 using visor::ui::InputRouter;
+using visor::ui::kDefaultBitmapFont;
 using visor::ui::Painter;
 using visor::ui::Theme;
 using visor::ui::Widget;
@@ -647,9 +647,9 @@ void SnakePanel::draw_overlay(const Painter& painter, ColorRole fg, ColorRole bg
     paint_outline(painter, kOverlay, fg, bg,
                   CornerRadius{.top_left = 3, .top_right = 3, .bottom_right = 3, .bottom_left = 3});
     const auto centered = [&](int y, const char* words, int scale) {
-        const SizeI size = draw::measure_text(kDemoFont, words, scale);
-        draw_text(painter, {kOverlay.pos.x + ((kOverlay.size.w - size.w) / 2), y}, kDemoFont, words,
-                  fg, scale);
+        const SizeI size = draw::measure_text(kDefaultBitmapFont, words, scale);
+        draw_text(painter, {kOverlay.pos.x + ((kOverlay.size.w - size.w) / 2), y},
+                  kDefaultBitmapFont, words, fg, scale);
     };
     switch (game_.state()) {
         case SnakeGame::State::Ready:
@@ -678,13 +678,13 @@ void SnakePanel::on_draw(const Painter& painter) const noexcept {
     const auto bg = ColorRole::Background;
     painter.fill(bounds(), bg);
 
-    draw_text(painter, {18, 10}, kDemoFont, "VISOR // SNAKE", fg, 2);
-    draw_text(painter, {200, 32}, kDemoFont, "MONO SNAKE / 01", fg, 1);
+    draw_text(painter, {18, 10}, kDefaultBitmapFont, "VISOR // SNAKE", fg, 2);
+    draw_text(painter, {200, 32}, kDefaultBitmapFont, "MONO SNAKE / 01", fg, 1);
     std::array<char, 24> text{};
     const auto value_line = [&](int y, const char* format, int value) {
         const int count = std::snprintf(text.data(), text.size(), format, value);
         if (count > 0) {
-            draw_text(painter, {330, y}, kDemoFont, text.data(), fg, 1);
+            draw_text(painter, {330, y}, kDefaultBitmapFont, text.data(), fg, 1);
         }
     };
     value_line(12, "SCORE %03d", game_.score());
@@ -695,9 +695,9 @@ void SnakePanel::on_draw(const Painter& painter) const noexcept {
     draw_board(painter, fg, bg);
     draw_overlay(painter, fg, bg);
     painter.fill(kFooterRule, fg);
-    draw_text(painter, {18, 312}, kDemoFont, "ARROWS TURN / SPACE PAUSE / ENTER RESTART / I INVERT",
-              fg, 1);
-    draw_text(painter, {396, 312}, kDemoFont, "VISOR / 0.1", fg, 1);
+    draw_text(painter, {18, 312}, kDefaultBitmapFont,
+              "ARROWS TURN / SPACE PAUSE / ENTER RESTART / I INVERT", fg, 1);
+    draw_text(painter, {396, 312}, kDefaultBitmapFont, "VISOR / 0.1", fg, 1);
 }
 
 bool SnakePanel::self_test() noexcept {

@@ -149,7 +149,7 @@ C++ 还有一条规则让我们绕了一下。`Ink` 最初写成 `static constex
 
 批量替换 `Color::On` 的时候留下过 `visor::canvas::true` 一类的半截限定名，编译一轮才清干净。机械替换之后我们让编译器过一遍，比用眼睛找可靠。
 
-`tests/widget_tests.cpp` 链进 `visor.tests`，我们跟着改了判例的写法。`Painter` 替身只记 `fill`、`plot`、`fill_rounded` 收到的 `ColorRole`，`draw_bitmap` 那一路只记位置与缩放。角色断言在替身里做，像素断言在画布上比 `true` 与 `false`。
+`tests/ui/widget_tests.cpp` 链进 `visor.tests`，我们跟着改了判例的写法。`Painter` 替身只记 `fill`、`plot`、`fill_rounded` 收到的 `ColorRole`，`draw_bitmap` 那一路只记位置与缩放。角色断言在替身里做，像素断言在画布上比 `true` 与 `false`。
 
 ## 验收
 

@@ -20,6 +20,50 @@ namespace visor::base::text {
 inline constexpr std::uint32_t kReplacementCodePoint = 0xfffd;
 
 /**
+ * What a UTF-8 lead byte promises: how many continuation bytes follow, and the
+ * window the first of them may sit in. The window is what rejects overlong
+ * encodings (C2.., E0 A0.., F0 90..), surrogates (ED ..9F) and values past
+ * U+10FFFF (F4 ..8F) without a separate range check later.
+ */
+class Utf8LeadByte {
+  public:
+    std::size_t extra = 0;      ///< Continuation bytes that follow this lead.
+    std::uint8_t min_first = 0; ///< Lowest byte the first continuation may be.
+    std::uint8_t max_first = 0; ///< Highest byte the first continuation may be.
+
+    /**
+     * @brief Classifies a lead byte.
+     * @param[in] lead The sequence's first byte, at or above 0x80.
+     * @return The window the lead promises, or nullopt when no valid sequence starts with it.
+     */
+    [[nodiscard]] static constexpr std::optional<Utf8LeadByte>
+    classify(std::uint8_t lead) noexcept {
+        if (lead >= 0xc2 && lead <= 0xdf) {
+            return Utf8LeadByte{.extra = 1, .min_first = 0x80, .max_first = 0xbf};
+        }
+        if (lead == 0xe0) {
+            return Utf8LeadByte{.extra = 2, .min_first = 0xa0, .max_first = 0xbf};
+        }
+        if ((lead >= 0xe1 && lead <= 0xec) || (lead >= 0xee && lead <= 0xef)) {
+            return Utf8LeadByte{.extra = 2, .min_first = 0x80, .max_first = 0xbf};
+        }
+        if (lead == 0xed) {
+            return Utf8LeadByte{.extra = 2, .min_first = 0x80, .max_first = 0x9f};
+        }
+        if (lead == 0xf0) {
+            return Utf8LeadByte{.extra = 3, .min_first = 0x90, .max_first = 0xbf};
+        }
+        if (lead >= 0xf1 && lead <= 0xf3) {
+            return Utf8LeadByte{.extra = 3, .min_first = 0x80, .max_first = 0xbf};
+        }
+        if (lead == 0xf4) {
+            return Utf8LeadByte{.extra = 3, .min_first = 0x80, .max_first = 0x8f};
+        }
+        return std::nullopt;
+    }
+};
+
+/**
  * @brief   Decodes the next UTF-8 code point, advancing pos past its bytes.
  * @note    nullopt means the end of the string, and only that: a malformed
  * sequence is data, reported as the replacement code point.
@@ -48,40 +92,8 @@ inline constexpr std::uint32_t kReplacementCodePoint = 0xfffd;
         return lead;
     }
 
-    // What the lead byte promised: how many continuation bytes follow, and
-    // the window the first of them may sit in. The window is what rejects
-    // overlong encodings (C2.., E0 A0.., F0 90..), surrogates (ED ..9F) and
-    // values past U+10FFFF (F4 ..8F) without a separate range check later.
-    struct LeadInfo {
-        std::size_t extra;
-        std::uint8_t min_first;
-        std::uint8_t max_first;
-    };
-    const auto info = [lead] -> std::optional<LeadInfo> {
-        if (lead >= 0xc2 && lead <= 0xdf) {
-            return LeadInfo{.extra = 1, .min_first = 0x80, .max_first = 0xbf};
-        }
-        if (lead == 0xe0) {
-            return LeadInfo{.extra = 2, .min_first = 0xa0, .max_first = 0xbf};
-        }
-        if ((lead >= 0xe1 && lead <= 0xec) || (lead >= 0xee && lead <= 0xef)) {
-            return LeadInfo{.extra = 2, .min_first = 0x80, .max_first = 0xbf};
-        }
-        if (lead == 0xed) {
-            return LeadInfo{.extra = 2, .min_first = 0x80, .max_first = 0x9f};
-        }
-        if (lead == 0xf0) {
-            return LeadInfo{.extra = 3, .min_first = 0x90, .max_first = 0xbf};
-        }
-        if (lead >= 0xf1 && lead <= 0xf3) {
-            return LeadInfo{.extra = 3, .min_first = 0x80, .max_first = 0xbf};
-        }
-        if (lead == 0xf4) {
-            return LeadInfo{.extra = 3, .min_first = 0x80, .max_first = 0x8f};
-        }
-        return std::nullopt;
-    }();
-    if (!info.has_value()) {
+    const auto info = Utf8LeadByte::classify(lead);
+    if (!info) {
         ++pos;
         return kReplacementCodePoint;
     }

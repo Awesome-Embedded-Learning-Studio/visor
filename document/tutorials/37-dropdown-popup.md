@@ -210,7 +210,7 @@ $ ./build/examples/popup --snapshot build/popup-demo.pbm
 
 ## 判例
 
-我们在 `tests/choice_tests.cpp` 里加了一段，根、窗口、下拉框、层四件凑齐。判例把那个下拉框对象命名成 `list`，跟成员类 `List` 只差一个大小写，读代码时留意。窗口收养下拉框，根收养层，然后对下拉框对象调用 `set_popup(&layer)` 把两件接上。
+我们在 `tests/ui/choice_tests.cpp` 里加了一段，根、窗口、下拉框、层四件凑齐。判例把那个下拉框对象命名成 `list`，跟成员类 `List` 只差一个大小写，读代码时留意。窗口收养下拉框，根收养层，然后对下拉框对象调用 `set_popup(&layer)` 把两件接上。
 
 我们在这一段里验六件事。`set_open(true)` 以后下拉框对象的 `open()` 与层的 `is_open()` 都真，而它的 `bounds()` 还是关闭那一行。层的列表落在关闭行下方，是 (4, 10) 起的 20×18，`root.hit_test(PointI{10, 12})` 答的也是它。画一遍，第一行亮、第二行暗。点在 (50, 50)，列表与层都关，`bounds` 不动。Down 加 Enter 选中第二项，回调一次。点第三行选中第三项，回调两次，`bounds` 仍然不动。
 

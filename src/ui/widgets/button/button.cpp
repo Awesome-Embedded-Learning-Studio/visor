@@ -92,7 +92,7 @@ void Button::on_key_up(std::uint32_t code, [[maybe_unused]] host::Modifiers modi
 void Button::on_draw(const Painter& painter) const noexcept {
     // A filled face takes the accent pair, a hollow one the ground and its
     // border; the corner radius travels with the scheme.
-    const CornerRadius corners = theme() != nullptr ? theme()->corner_radius : CornerRadius{};
+    const CornerRadius corners = effective_theme().corner_radius;
     // Keep the silhouette while pressed so an empty button never disappears.
     const bool solid = outlined_ == pressed();
     const auto edge = solid ? canvas::ColorRole::Accent : canvas::ColorRole::Border;

@@ -15,6 +15,7 @@
 hosts = ["offscreen", "posix", "cinux", "evdev", "x11", "wayland"]
 
 [features]
+desktop_fonts = false
 tests = true
 examples = true
 image_png = false

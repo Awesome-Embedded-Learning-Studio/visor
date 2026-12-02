@@ -1,6 +1,6 @@
 #include "cases.hpp"
 #include "testing.hpp"
-#include "visor/base/text/utf8.hpp"
+#include "visor/ui/widgets/base/text/utf8.hpp"
 
 #include <cstddef>
 #include <cstdint>

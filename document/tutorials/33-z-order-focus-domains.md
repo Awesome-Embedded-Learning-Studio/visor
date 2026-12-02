@@ -223,7 +223,7 @@ bool Widget::advance_focus(Widget* scope) noexcept {
 
 ## 判例
 
-`tests/widget_tests.cpp` 新增三组，我们逐组读下来，这一章的边界就齐了。
+`tests/ui/widget_tests.cpp` 新增三组，我们逐组读下来，这一章的边界就齐了。
 
 我们在 `run_z_order_cases` 里摆三个同框的控件，起手记下命中归最上面那个。`raise()` 中间那个之后，子表顺序变成底部、顶部、中间，绘制顺序跟着变，命中也换到中间那个。申报只有一笔，框是三个控件共用的 `left_bounds`。已经在顶端的再 `raise()` 返回假，申报计数为零。`lower()` 把它压到底部，顶部换回原来的控件。没有父控件的控件 `raise()` 与 `lower()` 都返回假。
 
@@ -237,7 +237,7 @@ bool Widget::advance_focus(Widget* scope) noexcept {
 
 我们在同一组还查了重新收养。被摘的控件再从末尾收进来，回到最上层，命中也落在它身上。空指针、树外的对象、第二次摘同一个子件，都返回 false，子表不动。隐藏的子件摘出去零申报。被摘的子树改了 `set_bounds`，不再往旧收集器报欠画。子树里持焦的控件在摘除时被清掉焦点，重新收养也不带回旧环。
 
-你翻到 `tests/event_tests.cpp` 的末尾，另有一段走 `InputRouter`。窗口 A 的域里，Tab 依次落在 `a1`、`a2`，再回绕到 `a1`。切到窗口 B 的域，A 的环灭，`b1` 接手。清空域以后从 `b1` 走到 `b2`。树外的域退回根域，从 `b2` 回绕到 `a1`，树外那个对象从未获得焦点。
+你翻到 `tests/ui/event_tests.cpp` 的末尾，另有一段走 `InputRouter`。窗口 A 的域里，Tab 依次落在 `a1`、`a2`，再回绕到 `a1`。切到窗口 B 的域，A 的环灭，`b1` 接手。清空域以后从 `b1` 走到 `b2`。树外的域退回根域，从 `b2` 回绕到 `a1`，树外那个对象从未获得焦点。
 
 ## 边界
 

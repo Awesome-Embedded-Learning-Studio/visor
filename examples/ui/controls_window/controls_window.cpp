@@ -1,5 +1,4 @@
 // A monochrome control gallery rendered entirely by the portable UI core.
-#include "demo_font.hpp"
 
 #include "visor/base/geometry/point.hpp"
 #include "visor/base/geometry/rect.hpp"
@@ -17,6 +16,7 @@
 #include "visor/ui/canvas_painter.hpp"
 #include "visor/ui/control_style.hpp"
 #include "visor/ui/dirty_regions.hpp"
+#include "visor/ui/font/default_bitmap_font.hpp"
 #include "visor/ui/input_router.hpp"
 #include "visor/ui/painter.hpp"
 #include "visor/ui/run_loop.hpp"
@@ -46,7 +46,7 @@ using visor::base::RectI;
 using visor::base::SizeI;
 using visor::canvas::ColorRole;
 using visor::canvas::Ink;
-using visor::examples::kDemoFont;
+using visor::ui::kDefaultBitmapFont;
 constexpr SizeI kScreen{.w = 480, .h = 320};
 constexpr RectI kScreenBounds{.pos = {0, 0}, .size = kScreen};
 constexpr visor::ui::Theme kPaper{
@@ -76,8 +76,8 @@ class Gallery final : public visor::ui::Widget {
         set_theme(&kPaper);
         name_.set_text("VISOR-01");
         brightness_.set_value(brightness_.max() * 65 / 100);
-        apply_.set_label("APPLY", kDemoFont);
-        reset_.set_label("RESET", kDemoFont);
+        apply_.set_label("APPLY", kDefaultBitmapFont);
+        reset_.set_label("RESET", kDefaultBitmapFont);
         reset_.set_outlined(true);
     }
 
@@ -132,7 +132,7 @@ class Gallery final : public visor::ui::Widget {
         const auto bg = ColorRole::Background;
         painter.fill(bounds(), bg);
         const auto text = [&](PointI at, std::string_view words, int scale = 1) {
-            visor::ui::draw_text(painter, at, kDemoFont, words, fg, scale);
+            visor::ui::draw_text(painter, at, kDefaultBitmapFont, words, fg, scale);
         };
         text({22, 20}, "VISOR", 3);
         text({24, 50}, "SMALL PIXELS. CLEAR INTENT.");
@@ -169,14 +169,16 @@ class Gallery final : public visor::ui::Widget {
     }
 
   private:
-    visor::ui::TextBox name_{RectI{.pos = {36, 137}, .size = {.w = 250, .h = 23}}, kDemoFont};
+    visor::ui::TextBox name_{RectI{.pos = {36, 137}, .size = {.w = 250, .h = 23}},
+                             kDefaultBitmapFont};
     visor::ui::Checkbox grid_{RectI{.pos = {34, 176}, .size = {.w = 17, .h = 17}}};
     visor::ui::Slider brightness_{RectI{.pos = {36, 229}, .size = {.w = 192, .h = 17}}};
     visor::ui::RadioGroup appearance_{RectI{.pos = {324, 137}, .size = {.w = 120, .h = 30}},
-                                      kDemoFont};
+                                      kDefaultBitmapFont};
     visor::ui::Button reset_{RectI{.pos = {252, 277}, .size = {.w = 82, .h = 23}}};
     visor::ui::Button apply_{RectI{.pos = {346, 277}, .size = {.w = 112, .h = 23}}};
-    visor::ui::Dropdown output_{RectI{.pos = {326, 212}, .size = {.w = 118, .h = 23}}, kDemoFont};
+    visor::ui::Dropdown output_{RectI{.pos = {326, 212}, .size = {.w = 118, .h = 23}},
+                                kDefaultBitmapFont};
     std::string_view status_ = "READY WHEN YOU ARE.";
 };
 

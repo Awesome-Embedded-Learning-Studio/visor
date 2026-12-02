@@ -1,6 +1,6 @@
 /**
- * @file demo_font.hpp
- * @brief The hand-drawn 5x7 demo font carried by the example instruments.
+ * @file default_bitmap_font.hpp
+ * @brief Built-in 5x7 Latin bitmap font for applications without a registered face.
  */
 
 #pragma once
@@ -11,9 +11,9 @@
 #include <array>
 #include <cstdint>
 
-namespace visor::examples {
+namespace visor::ui {
 
-inline constexpr std::array<std::uint8_t, 539> kDemoBits{
+inline constexpr std::array<std::uint8_t, 539> kDefaultBitmapBits{
     {
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // ' '
         0x20, 0x20, 0x20, 0x20, 0x20, 0x00, 0x20, // '!'
@@ -95,7 +95,7 @@ inline constexpr std::array<std::uint8_t, 539> kDemoBits{
     },
 };
 
-inline constexpr std::array<draw::GlyphEntry, 77> kDemoGlyphs{
+inline constexpr std::array<draw::GlyphEntry, 77> kDefaultBitmapGlyphs{
     {
         {.codepoint = 32, .width = 5, .height = 7, .byte_offset = 0, .advance = 6},
         {.codepoint = 33, .width = 5, .height = 7, .byte_offset = 7, .advance = 6},
@@ -177,10 +177,11 @@ inline constexpr std::array<draw::GlyphEntry, 77> kDemoGlyphs{
     },
 };
 
-inline constexpr draw::MonoFont kDemoFont{
+/** @brief The built-in bitmap fallback, with no system font dependency. */
+inline constexpr draw::MonoFont kDefaultBitmapFont{
     .line_height = 7,
-    .glyphs = kDemoGlyphs,
-    .bits = kDemoBits,
+    .glyphs = kDefaultBitmapGlyphs,
+    .bits = kDefaultBitmapBits,
 };
 
-} // namespace visor::examples
+} // namespace visor::ui

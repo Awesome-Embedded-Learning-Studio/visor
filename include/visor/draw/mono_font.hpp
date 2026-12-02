@@ -14,8 +14,8 @@
 
 #include "visor/base/geometry/point.hpp"
 #include "visor/base/geometry/size.hpp"
-#include "visor/base/text/utf8.hpp"
 #include "visor/draw/mono_bitmap.hpp"
+#include "visor/ui/widgets/base/text/utf8.hpp"
 
 namespace visor::draw {
 

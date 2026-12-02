@@ -18,6 +18,11 @@ hosts = [
 test_hosts = ["offscreen", "posix", "cinux", "evdev", "x11", "wayland"]
 
 [[features]]
+name = "desktop_fonts"
+default = false
+doc = "Enable FreeType loading and rendering of outline fonts in visor.ui."
+
+[[features]]
 name = "tests"
 default = true
 doc = "Build the judgment suites under tests/."

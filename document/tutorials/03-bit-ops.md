@@ -276,7 +276,7 @@ ctest --test-dir build --output-on-failure
 
 `bit` 全部用例通过，与 `point`、`rect` 一起在 `visor.tests` 里过。
 
-再做一次跨字实验。编辑 `tests/bit_tests.cpp`，把跨字用例的置位范围从 63 改成 64：
+再做一次跨字实验。编辑 `tests/base/bit_tests.cpp`，把跨字用例的置位范围从 63 改成 64：
 
 ```cpp
     map.set_range(0, 64);

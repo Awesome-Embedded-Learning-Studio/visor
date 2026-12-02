@@ -64,7 +64,7 @@ void run_cross_tests() {
 
     const std::filesystem::path here = std::filesystem::path(__FILE__).parent_path();
     const std::filesystem::path source = here / "cross_probe.cpp";
-    const std::filesystem::path include = here.parent_path() / "include";
+    const std::filesystem::path include = here.parent_path().parent_path() / "include";
     const std::filesystem::path object =
         std::filesystem::temp_directory_path() / "visor-cross-probe.o";
     // The project's own compile line, the same flags the desktop build uses,

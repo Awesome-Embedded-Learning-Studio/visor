@@ -138,7 +138,7 @@ inline void report(const char* file, int line, const char* detail) {
 
 ### 用例注册与入口
 
-每个测试文件暴露一个 `run_*_tests()` 函数，登记在 `tests/cases.hpp`。这一节贴的三份文件（`cases.hpp`、`main.cpp`、`tests/CMakeLists.txt`）都是七个测试文件全部登记之后的终态。第一章此刻 `cases.hpp` 里只有 `run_smoke_tests()` 一行声明，`main.cpp` 只调用它一次，`add_executable` 只列 `main.cpp` 与 `smoke_tests.cpp` 两个文件，后面每章各自登记：
+每个测试文件暴露一个 `run_*_tests()` 函数，登记在 `tests/cases.hpp`。这一节贴的三份文件（`cases.hpp`、`main.cpp`、`tests/CMakeLists.txt`）都是七个测试文件全部登记之后的终态。第一章此刻 `cases.hpp` 里只有 `run_smoke_tests()` 一行声明，`main.cpp` 只调用它一次，`add_executable` 只列 `main.cpp` 与 `toolchain/smoke_tests.cpp` 两个文件，后面每章各自登记：
 
 ```cpp
 #pragma once
@@ -177,10 +177,18 @@ int main() {
 以后每一章新增测试文件，改动固定是四处：新文件本身、`cases.hpp` 加一行声明、`main.cpp` 加一行调用、`tests/CMakeLists.txt` 的 `add_executable` 添一个文件名：
 
 ```cmake
-# Single verification entry: every case links into visor.tests, CTest sees one executable.
-# Tests include the library the way a real consumer does, "visor/..." via visor.core's
-# interface include path, with no private search path of their own.
-add_executable(visor.tests main.cpp bit_tests.cpp canvas_tests.cpp diff_tests.cpp host_tests.cpp pen_tests.cpp point_tests.cpp rect_tests.cpp smoke_tests.cpp)
+# The test entry point stays at the root and cases live with their feature group.
+add_executable(visor.tests
+    main.cpp
+    base/bit_tests.cpp
+    base/point_tests.cpp
+    base/rect_tests.cpp
+    bindings/host_tests.cpp
+    rendering/canvas_tests.cpp
+    rendering/diff_tests.cpp
+    rendering/pen_tests.cpp
+    toolchain/smoke_tests.cpp)
+target_include_directories(visor.tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(visor.tests PRIVATE visor.host)
 
 add_test(NAME visor.tests COMMAND visor.tests)
@@ -188,7 +196,7 @@ add_test(NAME visor.tests COMMAND visor.tests)
 
 ### 冒烟测试
 
-第一批用例从最没出息的一条开始，`tests/smoke_tests.cpp`：
+第一批用例从最没出息的一条开始，`tests/toolchain/smoke_tests.cpp`：
 
 ```cpp
 #include "cases.hpp"

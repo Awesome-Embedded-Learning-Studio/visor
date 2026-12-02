@@ -195,8 +195,8 @@ fill 与 plot 各交一个字，咱们把读回的两种身份都认下：既是
 第一根做在折算上。咱们把 `CanvasPainter` 裸墨版 fill 里的 `from_ink` 换成直接给零像素，Ink 参数弃置不用，构建跑 `visor.tests`。text_tests 两根探针当场红：
 
 ```console
-FAIL tests/text_tests.cpp:302 color.get(PointI{11, 1}) == red_pixel
-FAIL tests/text_tests.cpp:329 mono.get(PointI{2, 2})
+FAIL tests/ui/text_tests.cpp:302 color.get(PointI{11, 1}) == red_pixel
+FAIL tests/ui/text_tests.cpp:329 mono.get(PointI{2, 2})
 ```
 
 咱们把两根红的意思读出来：XRGB 画布上 (11,1) 读回的不是调色板红，单色画布上 (2,2) 不亮。红得诚实，裸墨通道若不真折算，彩屏读不回颜色，单色屏丢极性，两条判据各守一头。改回去恢复绿。
@@ -204,9 +204,9 @@ FAIL tests/text_tests.cpp:329 mono.get(PointI{2, 2})
 第二根做在共享走位上。咱们把 `text_walk` 里摆位的横坐标加一，只动 text_walk，不动 clipped_walk。角色的判例与裸墨的判例一起红：font 判例 15 处，control 的 Label 判例 7 处，theme 判例 16 处，加上裸墨文本自己的两根：
 
 ```console
-FAIL tests/control_tests.cpp:142 painter.bitmaps()[0].at == (PointI{2, 3})
-FAIL tests/font_tests.cpp:214 canvas.get(PointI{4, 2}) == true
-FAIL tests/text_tests.cpp:309 color.get(PointI{0, 0}) == red_pixel
+FAIL tests/ui/control_tests.cpp:142 painter.bitmaps()[0].at == (PointI{2, 3})
+FAIL tests/rendering/font_tests.cpp:214 canvas.get(PointI{4, 2}) == true
+FAIL tests/ui/text_tests.cpp:309 color.get(PointI{0, 0}) == red_pixel
 ```
 
 走位偏一格，角色判例与裸墨判例一齐偏，Label 的笔画落点从 (2,3) 挪到 (3,3)，裸墨 h 的左列落进空隙，(0,0) 读回底色、(2,0) 反倒亮了。摆位决策只住一份，是咱们从红的面孔里直接读出的事。clipped_walk 没动，裁剪孪生的判例一处没红，两条走位互不寄生。改回去恢复绿。

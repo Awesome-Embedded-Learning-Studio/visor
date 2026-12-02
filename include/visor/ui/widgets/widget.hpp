@@ -181,8 +181,8 @@ class Widget {
      * reports every widget's bounds as owed repaint -- switching a theme at
      * runtime is this one call, the pixels follow the reports. The scheme is
      * one per frame: a call on a subtree still reports repaint, but the frame
-     * uses the root's scheme. An unwired tree renders through the light
-     * preset. A same-pointer call wires nothing twice.
+     * uses the root's scheme. An unwired tree uses the application theme.
+     * A same-pointer call wires nothing twice.
      */
     void set_theme(const Theme* theme) noexcept;
 
@@ -192,6 +192,9 @@ class Widget {
      * name roles.
      */
     [[nodiscard]] const Theme* theme() const noexcept { return theme_; }
+
+    /** @return The explicit theme if wired, or the application's theme. */
+    [[nodiscard]] const Theme& effective_theme() const noexcept;
 
     /** @brief Draws this subtree pre-order, skipping every invisible widget. */
     void draw(const Painter& painter) const noexcept;

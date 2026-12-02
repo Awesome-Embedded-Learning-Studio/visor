@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [build-rel, build-asan, build-tsan, static, fast]
+        lane: [build-rel, build-asan, build-tsan, build-pc-fonts, static, fast]
     steps:
       - name: Install toolchain
         run: |
@@ -49,8 +49,12 @@ jobs:
           # sign with"; initialize the local trust db before anything else.
           pacman-key --init
           pacman -Sy --needed --noconfirm archlinux-keyring
+          # freetype2 is the pc-fonts profile's extra dependency: the outline
+          # font backend compiles only when desktop_fonts is on. (Arch names
+          # the package freetype2; FindFreetype finds it through the
+          # freetype2.pc it ships.)
           pacman -Syu --noconfirm base-devel cmake ninja gcc clang libx11 wayland \
-            wayland-protocols pkgconf python3 git
+            wayland-protocols freetype2 pkgconf python3 git
       - uses: actions/checkout@v4
       - name: Mark workspace safe for git
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -77,6 +81,15 @@ jobs:
               cmake -S . -B build-tsan -G Ninja -DCMAKE_BUILD_TYPE=Release \
                 -DCMAKE_CXX_COMPILER=g++ -DVISOR_TSAN=ON -DVISOR_LOCAL_CONFIG=OFF
               cmake --build build-tsan --parallel 4
+              ;;
+            build-pc-fonts) # the font line's own lane: FreeType backend,
+              # desktop font judgments and the font_demo example all live
+              # behind features.desktop_fonts, which the tracked config
+              # leaves off -- without this lane CI never compiles any of it.
+              cmake -S . -B build-fonts -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_CXX_COMPILER=g++ -DVISOR_PROFILE=pc-fonts \
+                -DVISOR_LOCAL_CONFIG=OFF
+              cmake --build build-fonts --parallel 4
               ;;
             static) # lanes 4/9 + 5/9: clang-format and clang-tidy
               cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \

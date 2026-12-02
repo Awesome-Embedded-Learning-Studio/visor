@@ -1,6 +1,6 @@
 # visor
 
-取模工具 + 跨宿主 GUI 框架。同一份 GUI 核心按构建配置运行于四类环境：裸机 MCU 加单色 OLED、裸机 MCU 加 SPI 彩屏、Cinux（作者的 x86-64 教学操作系统）、桌面宿主。语言 C++23，禁异常、禁 RTTI，全程零第三方依赖。配套的取模工具把汉字与图片转成点阵数组，最终工具界面用本框架自己写。
+取模工具 + 跨宿主 GUI 框架。同一份 GUI 核心按构建配置运行于四类环境：裸机 MCU 加单色 OLED、裸机 MCU 加 SPI 彩屏、Cinux（作者的 x86-64 教学操作系统）、桌面宿主。语言 C++23，禁异常、禁 RTTI，核心无第三方依赖。配套的取模工具把汉字与图片转成点阵数组，最终工具界面用本框架自己写。
 
 这是一个从零教学工程：不 fork 现成仓库当起点，正文就是框架从零搭起来的过程本身，配[中文跟跑教程](document/tutorials/01-skeleton.md)。我们按批次推进，每批测试全部通过才算完成，批与批的推进记录收在[教程目录](document/tutorials/README.md)。
 
@@ -71,6 +71,56 @@ VISOR_CHECK_JOBS=4 scripts/checks/acceptance.sh
 
 同一条验收的 quick lane 也在 CI 里跑（[.github/workflows/visor-check.yml](.github/workflows/visor-check.yml)，Arch 容器，push 与 PR 触发）。
 
+## 桌面字体
+
+将你的 CMake 目标链接到 `visor.ui`。无论是否启用 FreeType，你都可以使用同一套 `visor::ui` 字体和 `Label` 接口。默认构建不包含轮廓字体文件加载功能。
+
+要启用文件加载并运行桌面字体测试，请安装 FreeType 开发库，然后在仓库根目录执行以下命令。测试通过时，CTest 会报告 `100% tests passed`。
+
+```bash
+cmake -S . -B build-fonts -G Ninja -DVISOR_PROFILE=pc-fonts -DVISOR_LOCAL_CONFIG=OFF
+cmake --build build-fonts --target visor.desktop_font_tests
+ctest --test-dir build-fonts --output-on-failure -R '^visor\.desktop_font_tests$'
+```
+
+如果你使用其他配置档，可以在个人覆盖的 `[features]` 中设置 `desktop_fonts = true`。上面的测试命令使用 `pc-fonts`，并明确关闭了个人覆盖。
+
+用 `visor::ui::FontDatabase::supports_file_loading()` 可以查询当前构建是否编入了文件加载后端。即使返回 `true`，后端也可能在运行时初始化失败。
+
+应用调用 `FontDatabase::add_file` 时，传入 UTF-8 路径（`std::string_view`），再检查返回的 `std::expected<std::string, FontLoadError>`。成功时可以取出注册的字族名，失败时可以读到错误原因。未编入 FreeType 后端时，错误为 `FontLoadError::Unsupported`。
+
+下面用仓库自带的测试字体构造一个中英混排标签。示例路径相对于仓库根目录。`Label` 先按请求的字族与字重匹配轮廓字体。如果选中的字体缺少某个字符的字形，排版会按 `set_fallback_families` 给定的顺序查找后备字族。这里 `UI` 提供 `A`，`UI CJK` 提供「中文」。
+
+```cpp
+#include <array>
+#include <string_view>
+
+#include "visor/ui/font/font.hpp"
+#include "visor/ui/widgets/label/label.hpp"
+
+int main() {
+    visor::ui::FontDatabase fonts;
+    auto latin = fonts.add_file("tests/desktop/fixtures/visor-test-latin.ttf", "UI");
+    auto chinese = fonts.add_file("tests/desktop/fixtures/visor-test-cjk.otf", "UI CJK");
+    if (!latin || !chinese) {
+        return 1;
+    }
+
+    fonts.set_default_family("UI");
+    constexpr std::array fallbacks{std::string_view{"UI CJK"}};
+    fonts.set_fallback_families(fallbacks);
+    visor::ui::Label title{fonts, {12, 8}, "A 中文 A", {.family = "UI", .pixel_size = 20}};
+}
+```
+
+如果要直接排版，可以包含 `visor/ui/layout/text_layout.hpp`，使用 `visor::ui::TextLayout`。轮廓字体排版支持中英横排、显式换行和设备缩放。绘制时，visor 在 XRGB8888 和 RGB565 画布上按字形覆盖率混合颜色。应用需要自行注册轮廓字体文件，系统字库发现和复杂塑形留待后续。
+
+应用也可以用生成的 `visor::draw::MonoFont` 构造数据库，例如 `visor::ui::FontDatabase fonts{bitmap_font}`。只有数据库尚未注册任何轮廓字体时，布局才会用该点阵字体按原始尺寸（1×）排版整段文本。轮廓字体缺少个别字形时，布局仍按后备字族查找。
+
+数据库借用 `bitmap_font` 对象，因此应用必须保留该对象及其引用的字体数据，直到最后一个使用它的布局销毁。应用也必须让数据库比引用它的 `Label` 活得更久。如果应用直接使用 `TextLayout` 排版点阵文本，还要保留布局借用的文本，直到布局销毁。
+
+应用直接用 `MonoFont` 构造 `Label` 时，标签复制 `MonoFont` 视图，不做堆分配。应用仍需保留标签借用的文本、字形表和位图数组，以及后备字体链，直到标签不再使用它们。
+
 ## Windows 控件演示
 
 `windows` 配置档只启用 Win32 窗口，不需要 X11、Wayland 或图像子模块。MSVC 与 MinGW 使用不同的构建目录。CMake 按编译器载入 [MSVC](cmake/compilers/MSVC.cmake) 或 [GNU 风格](cmake/compilers/GNUStyle.cmake) 的参数。Windows 配置档仍然用 TOML，不需要 CMake Presets。
@@ -105,6 +155,16 @@ DISPLAY=:0 ./build/examples/x11_window
 ```
 
 桌面示例使用 480×320 的单色画布、两倍显示，包含可编辑文本、复选框、滑块、单选组、下拉框，以及带文字的实心／描边按钮。纸白与夜黑主题即时切换，Tab 遍历焦点，方向键调整滑块与选项。示例字模随源码提供，不需要系统字体；嵌入式仍可自行选择画布尺寸。样式与裁剪的实现见[第二十八章](document/tutorials/28-control-polish.md)。
+
+## 字体演示
+
+```bash
+DISPLAY=:0 ./build/examples/font_demo
+./build/examples/font_demo --snapshot build/font-demo.pbm /usr/share/fonts/你的字体.ttf
+./build/examples/font_demo --self-test tests/desktop/fixtures/visor-test-latin.ttf
+```
+
+`examples/font_demo` 把字库线的两条路放进同一屏：页眉页脚与第一行永远走内置点阵字库，下面两行跟随 `Application` 的默认字体——启动时是点阵回退，命令行给一个字体文件后，`Application::add_font_file` 注册轮廓字体，Label 自己重新测量换上新脸。第二行的混排句子用来展示缺字回退：字库没有的字从 fallback 链找。这个示例只在 `desktop_fonts` 打开、X11 宿主在场时构建；判例随 ctest 的 `visor.font_demo.selftest` 跑，不带字体文件时只验测量与点阵回退。
 
 ## 单色信号台演示
 

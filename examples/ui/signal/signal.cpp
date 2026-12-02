@@ -1,5 +1,4 @@
 // A live monochrome signal lab: an animated scope over real controls.
-#include "demo_font.hpp"
 
 #include "visor/base/geometry/point.hpp"
 #include "visor/base/geometry/rect.hpp"
@@ -15,6 +14,7 @@
 #include "visor/ui/canvas_painter.hpp"
 #include "visor/ui/control_style.hpp"
 #include "visor/ui/dirty_regions.hpp"
+#include "visor/ui/font/default_bitmap_font.hpp"
 #include "visor/ui/input_router.hpp"
 #include "visor/ui/painter.hpp"
 #include "visor/ui/run_loop.hpp"
@@ -48,7 +48,6 @@ using visor::base::SizeI;
 using visor::canvas::Canvas;
 using visor::canvas::ColorRole;
 using visor::canvas::Ink;
-using visor::examples::kDemoFont;
 using visor::host::OffscreenHost;
 using visor::host::PointerDown;
 using visor::host::PointerMove;
@@ -58,6 +57,7 @@ using visor::ui::CanvasPainter;
 using visor::ui::CornerRadius;
 using visor::ui::DirtyRegions;
 using visor::ui::InputRouter;
+using visor::ui::kDefaultBitmapFont;
 using visor::ui::Knob;
 using visor::ui::paint_segment;
 using visor::ui::Painter;
@@ -459,7 +459,7 @@ class SignalPanel final : public Widget {
     void advance_demo(std::uint64_t dt_ms) noexcept;
 
     Scope scope_{kScopeBounds};
-    RadioGroup mode_{kModeBounds, kDemoFont};
+    RadioGroup mode_{kModeBounds, kDefaultBitmapFont};
     Knob frequency_{kFreqBounds, 1, 8, 4};
     Knob amplitude_{kAmpBounds, 0, 100, 78};
     Knob phase_{kPhaseBounds, 0, 359, 120};
@@ -479,9 +479,9 @@ SignalPanel::SignalPanel() : Widget{kScreenBounds} {
     scope_.set_amplitude(amplitude_.value());
     scope_.set_phase_offset(phase_.value());
     scope_.set_glow(glow_.value());
-    run_.set_label("HOLD", kDemoFont);
+    run_.set_label("HOLD", kDefaultBitmapFont);
     run_.set_outlined(true);
-    invert_.set_label("INVERT", kDemoFont);
+    invert_.set_label("INVERT", kDefaultBitmapFont);
     invert_.set_outlined(true);
 }
 
@@ -581,7 +581,7 @@ void SignalPanel::set_running(bool on) noexcept {
     running_ = on;
     scope_.set_running(on);
     // The button states the action, the header states the condition.
-    run_.set_label(on ? "HOLD" : "RUN", kDemoFont);
+    run_.set_label(on ? "HOLD" : "RUN", kDefaultBitmapFont);
     invalidate(kStatusBounds);
 }
 
@@ -600,13 +600,13 @@ void SignalPanel::on_draw(const Painter& painter) const noexcept {
     const auto bg = ColorRole::Background;
     painter.fill(bounds(), bg);
 
-    draw_text(painter, {18, 12}, kDemoFont, "VISOR // SIGNAL", fg, 2);
-    draw_text(painter, {200, 34}, kDemoFont, "MONO SIGNAL LAB / 01", fg, 1);
-    draw_text(painter, {340, 16}, kDemoFont, "480X320 / 1BPP", fg, 1);
+    draw_text(painter, {18, 12}, kDefaultBitmapFont, "VISOR // SIGNAL", fg, 2);
+    draw_text(painter, {200, 34}, kDefaultBitmapFont, "MONO SIGNAL LAB / 01", fg, 1);
+    draw_text(painter, {340, 16}, kDefaultBitmapFont, "480X320 / 1BPP", fg, 1);
 
     const char* state = running_ ? "RUN" : "HOLD";
-    const SizeI state_size = draw::measure_text(kDemoFont, state, 1);
-    draw_text(painter, {458 - state_size.w, 30}, kDemoFont, state, fg, 1);
+    const SizeI state_size = draw::measure_text(kDefaultBitmapFont, state, 1);
+    draw_text(painter, {458 - state_size.w, 30}, kDefaultBitmapFont, state, fg, 1);
     const RectI led{.pos = {448, 16}, .size = {.w = 5, .h = 5}};
     paint_outline(painter, led, fg, bg);
     if (running_) {
@@ -616,13 +616,13 @@ void SignalPanel::on_draw(const Painter& painter) const noexcept {
     painter.fill(kHeaderRule, fg);
     paint_outline(painter, kScopeFrame, fg, bg,
                   CornerRadius{.top_left = 4, .top_right = 4, .bottom_right = 4, .bottom_left = 4});
-    draw_text(painter, {336, 64}, kDemoFont, "MODE", fg, 1);
+    draw_text(painter, {336, 64}, kDefaultBitmapFont, "MODE", fg, 1);
 
     std::array<char, 32> text{};
     const auto value_line = [&](int y, const char* format, int value) {
         const int count = std::snprintf(text.data(), text.size(), format, value);
         if (count > 0) {
-            draw_text(painter, {336, y}, kDemoFont, text.data(), fg, 1);
+            draw_text(painter, {336, y}, kDefaultBitmapFont, text.data(), fg, 1);
         }
     };
     value_line(136, "FREQ  %d", frequency_.value());
@@ -637,14 +637,15 @@ void SignalPanel::on_draw(const Painter& painter) const noexcept {
     }
     const int mode_count = std::snprintf(text.data(), text.size(), "MODE  %s", mode_name);
     if (mode_count > 0) {
-        draw_text(painter, {336, 192}, kDemoFont, text.data(), fg, 1);
+        draw_text(painter, {336, 192}, kDefaultBitmapFont, text.data(), fg, 1);
     }
 
     // The knob captions are the panel's text, not child widgets: the knobs
     // themselves are the only children the panel has room for.
     const auto knob_label = [&](const RectI& box, const char* words) {
-        const SizeI size = draw::measure_text(kDemoFont, words, 1);
-        draw_text(painter, {box.pos.x + ((box.size.w - size.w) / 2), 242}, kDemoFont, words, fg, 1);
+        const SizeI size = draw::measure_text(kDefaultBitmapFont, words, 1);
+        draw_text(painter, {box.pos.x + ((box.size.w - size.w) / 2), 242}, kDefaultBitmapFont,
+                  words, fg, 1);
     };
     knob_label(kFreqBounds, "FREQ");
     knob_label(kAmpBounds, "AMP");
@@ -652,8 +653,9 @@ void SignalPanel::on_draw(const Painter& painter) const noexcept {
     knob_label(kGlowBounds, "GLOW");
 
     painter.fill(kFooterRule, fg);
-    draw_text(painter, {18, 306}, kDemoFont, "TAB TO FOCUS / TURN KNOBS / ENTER TO ACT", fg, 1);
-    draw_text(painter, {396, 306}, kDemoFont, "VISOR / 0.1", fg, 1);
+    draw_text(painter, {18, 306}, kDefaultBitmapFont, "TAB TO FOCUS / TURN KNOBS / ENTER TO ACT",
+              fg, 1);
+    draw_text(painter, {396, 306}, kDefaultBitmapFont, "VISOR / 0.1", fg, 1);
 }
 
 bool SignalPanel::self_test() noexcept {

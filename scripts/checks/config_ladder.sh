@@ -32,7 +32,7 @@ configure base || { cat "$scratch/base.log" >&2; fail "默认配置没能 config
 grep -q 'visor config: fingerprint = ' "$scratch/base.log" || fail "默认配置没有打印指纹"
 grep -q 'hosts = offscreen;posix;cinux;evdev;x11;wayland' "$scratch/base.log" ||
     fail "默认配置的宿主集不对"
-grep -q 'examples=ON image_png=OFF tests=ON' "$scratch/base.log" ||
+grep -q 'desktop_fonts=OFF examples=ON image_png=OFF tests=ON' "$scratch/base.log" ||
     fail "默认配置的开关不对"
 
 # 2. A profile names the difference: core-only drops X11 and Wayland, and the
@@ -43,7 +43,7 @@ configure core -DVISOR_PROFILE=core-only || {
 }
 grep -q 'hosts = offscreen;posix;cinux;evdev$' "$scratch/core.log" ||
     fail "core-only 的宿主集不对"
-grep -q 'examples=OFF image_png=OFF tests=OFF' "$scratch/core.log" ||
+grep -q 'desktop_fonts=OFF examples=OFF image_png=OFF tests=OFF' "$scratch/core.log" ||
     fail "core-only 的开关不对"
 
 # 3. A profile that does not exist is refused, and the message lists the ones

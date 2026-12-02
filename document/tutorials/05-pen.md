@@ -107,7 +107,7 @@ class Pen {
 
 ## 测试逐组看
 
-`tests/pen_tests.cpp` 按行为一组组过。
+`tests/rendering/pen_tests.cpp` 按行为一组组过。
 
 单点与字节对应关系：
 
@@ -198,7 +198,7 @@ ctest --test-dir build --output-on-failure
 
 `pen` 全部用例通过。
 
-做一次移位实验。编辑 `tests/pen_tests.cpp`，把 `0x70` 用例的起点从 `x = 1` 挪到 `x = 0`：
+做一次移位实验。编辑 `tests/rendering/pen_tests.cpp`，把 `0x70` 用例的起点从 `x = 1` 挪到 `x = 0`：
 
 ```cpp
     odd_brush.fill((RectI{.pos = PointI{0, 0}, .size = SizeI{.w = 3, .h = 1}}));

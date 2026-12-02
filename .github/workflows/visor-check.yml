@@ -49,10 +49,12 @@ jobs:
           # sign with"; initialize the local trust db before anything else.
           pacman-key --init
           pacman -Sy --needed --noconfirm archlinux-keyring
-          # freetype is the pc-fonts profile's extra dependency: the outline
-          # font backend compiles only when desktop_fonts is on.
+          # freetype2 is the pc-fonts profile's extra dependency: the outline
+          # font backend compiles only when desktop_fonts is on. (Arch names
+          # the package freetype2; FindFreetype finds it through the
+          # freetype2.pc it ships.)
           pacman -Syu --noconfirm base-devel cmake ninja gcc clang libx11 wayland \
-            wayland-protocols freetype pkgconf python3 git
+            wayland-protocols freetype2 pkgconf python3 git
       - uses: actions/checkout@v4
       - name: Mark workspace safe for git
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"

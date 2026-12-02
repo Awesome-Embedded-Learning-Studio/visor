@@ -183,12 +183,12 @@ file(GLOB_RECURSE VISOR_TIDY_SOURCES CONFIGURE_DEPENDS
 
 if(VISOR_CLANG_TIDY AND UNIX)
     # Win32-only files have no compile commands in this build.
-    list(FILTER VISOR_TIDY_SOURCES EXCLUDE REGEX "/(bindings/win32/|examples/win32_window_smoke\\.cpp$)")
+    list(FILTER VISOR_TIDY_SOURCES EXCLUDE REGEX "/(bindings/win32/|win32_window_smoke\\.cpp$)")
     # The png example builds only under the image_png profile: the default
     # configure gives it no compile command and no libpng include path, so
     # tidy would parse it without its flags and report png.h as missing (CI
     # checks out without the submodules, so the path never exists there).
-    list(FILTER VISOR_TIDY_SOURCES EXCLUDE REGEX "/examples/png_roundtrip\\.cpp$")
+    list(FILTER VISOR_TIDY_SOURCES EXCLUDE REGEX "/png_roundtrip\\.cpp$")
     # Tidy each font backend in the profile that provides its compile commands.
     if(VISOR_ENABLE_DESKTOP_FONTS)
         list(FILTER VISOR_TIDY_SOURCES EXCLUDE REGEX "/(font_database|text_layout)_stub\\.cpp$")

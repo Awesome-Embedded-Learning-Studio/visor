@@ -156,6 +156,16 @@ DISPLAY=:0 ./build/examples/x11_window
 
 桌面示例使用 480×320 的单色画布、两倍显示，包含可编辑文本、复选框、滑块、单选组、下拉框，以及带文字的实心／描边按钮。纸白与夜黑主题即时切换，Tab 遍历焦点，方向键调整滑块与选项。示例字模随源码提供，不需要系统字体；嵌入式仍可自行选择画布尺寸。样式与裁剪的实现见[第二十八章](document/tutorials/28-control-polish.md)。
 
+## 字体演示
+
+```bash
+DISPLAY=:0 ./build/examples/font_demo
+./build/examples/font_demo --snapshot build/font-demo.pbm /usr/share/fonts/你的字体.ttf
+./build/examples/font_demo --self-test tests/desktop/fixtures/visor-test-latin.ttf
+```
+
+`examples/font_demo` 把字库线的两条路放进同一屏：页眉页脚与第一行永远走内置点阵字库，下面两行跟随 `Application` 的默认字体——启动时是点阵回退，命令行给一个字体文件后，`Application::add_font_file` 注册轮廓字体，Label 自己重新测量换上新脸。第二行的混排句子用来展示缺字回退：字库没有的字从 fallback 链找。这个示例只在 `desktop_fonts` 打开、X11 宿主在场时构建；判例随 ctest 的 `visor.font_demo.selftest` 跑，不带字体文件时只验测量与点阵回退。
+
 ## 单色信号台演示
 
 ```bash

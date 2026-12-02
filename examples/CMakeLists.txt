@@ -1,51 +1,82 @@
 # Demo binaries exercising the hosts the way a reader would: build, run, look.
-# Each demo is built only when the hosts it links are in target.hosts, so a
-# core-only build carries no demo that cannot link.
+# Each demo lives in its own folder under a category directory (ui, base,
+# platform, third_party) and is built only when the hosts it links are in
+# target.hosts, so a core-only build carries no demo that cannot link.
+# Binaries still land in build/examples, the path every README command uses.
+set(VISOR_EXAMPLE_OUTPUT_DIR "${CMAKE_BINARY_DIR}/examples")
+
+# Widget-carrying demos: what a screen full of controls looks like, and what
+# the interactive lines (animation, a game, the popup layer) do with them.
 if("x11" IN_LIST VISOR_HOSTS)
-    add_executable(x11_window controls_window.cpp)
+    add_executable(x11_window ui/controls_window/controls_window.cpp)
+    set_target_properties(x11_window PROPERTIES RUNTIME_OUTPUT_DIRECTORY
+                                                "${VISOR_EXAMPLE_OUTPUT_DIR}")
     target_link_libraries(x11_window PRIVATE visor.host.x11 visor.host visor.ui)
 endif()
 
 if("win32" IN_LIST VISOR_HOSTS)
-    add_executable(win32_window controls_window.cpp)
+    add_executable(win32_window ui/controls_window/controls_window.cpp)
+    set_target_properties(win32_window PROPERTIES RUNTIME_OUTPUT_DIRECTORY
+                                                  "${VISOR_EXAMPLE_OUTPUT_DIR}")
     target_compile_definitions(win32_window PRIVATE VISOR_GALLERY_WIN32
-        ${VISOR_STANDARD_CRT_DEFINITIONS})
+                                                    ${VISOR_STANDARD_CRT_DEFINITIONS})
     target_link_libraries(win32_window PRIVATE visor.host.win32 visor.ui)
-
-    add_executable(win32_window_smoke win32_window_smoke.cpp)
-    target_link_libraries(win32_window_smoke PRIVATE visor.host.win32 user32 gdi32)
-    add_test(NAME visor.win32.window COMMAND win32_window_smoke)
-endif()
-
-# The Wayland eyeball lane: the same idea on the second real host.
-if("wayland" IN_LIST VISOR_HOSTS)
-    add_executable(wayland_window wayland_window.cpp)
-    target_link_libraries(wayland_window PRIVATE visor.host.wayland visor.host)
 endif()
 
 if("x11" IN_LIST VISOR_HOSTS AND "offscreen" IN_LIST VISOR_HOSTS)
-    # The live signal lab: the same window host, an animated scene, and a
-    # headless self-test so the frame loop has a judgment of its own.
-    add_executable(signal signal.cpp)
+    add_executable(signal ui/signal/signal.cpp)
+    set_target_properties(signal PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${VISOR_EXAMPLE_OUTPUT_DIR}")
     target_link_libraries(signal PRIVATE visor.host.x11 visor.host.offscreen visor.host visor.ui)
     add_test(NAME visor.signal.selftest COMMAND signal --self-test)
 
-    # The snake: a fixed-step simulation, a two-slot turn buffer, and a board
-    # repaint per step -- the frame loop's second judgment.
-    add_executable(snake snake.cpp)
+    add_executable(snake ui/snake/snake.cpp)
+    set_target_properties(snake PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${VISOR_EXAMPLE_OUTPUT_DIR}")
     target_link_libraries(snake PRIVATE visor.host.x11 visor.host.offscreen visor.host visor.ui)
     add_test(NAME visor.snake.selftest COMMAND snake --self-test)
 
-    # The popup layer's consumer: a dropdown whose list hangs past its card.
-    add_executable(popup popup.cpp)
+    add_executable(popup ui/popup/popup.cpp)
+    set_target_properties(popup PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${VISOR_EXAMPLE_OUTPUT_DIR}")
     target_link_libraries(popup PRIVATE visor.host.x11 visor.host visor.ui)
     add_test(NAME visor.popup.selftest COMMAND popup --self-test)
+endif()
+
+# Capability demos: one frame-line feature shown on its own, no widget story.
+# Outline loading only exists under features.desktop_fonts, so this one lives
+# behind that switch.
+if("x11" IN_LIST VISOR_HOSTS AND "offscreen" IN_LIST VISOR_HOSTS AND VISOR_ENABLE_DESKTOP_FONTS)
+    add_executable(font_demo base/font_demo/font_demo.cpp)
+    set_target_properties(font_demo PROPERTIES RUNTIME_OUTPUT_DIRECTORY
+                                               "${VISOR_EXAMPLE_OUTPUT_DIR}")
+    target_link_libraries(font_demo PRIVATE visor.host.x11 visor.host.offscreen visor.host
+                                            visor.ui)
+    add_test(NAME visor.font_demo.selftest COMMAND font_demo --self-test
+            "${CMAKE_SOURCE_DIR}/tests/desktop/fixtures/visor-test-latin.ttf")
+endif()
+
+# Platform demos and smoke lanes: the second real host's eyeball, and the
+# Win32 smoke that a desktop session alone can judge.
+if("wayland" IN_LIST VISOR_HOSTS)
+    add_executable(wayland_window platform/wayland_window/wayland_window.cpp)
+    set_target_properties(wayland_window PROPERTIES RUNTIME_OUTPUT_DIRECTORY
+                                                    "${VISOR_EXAMPLE_OUTPUT_DIR}")
+    target_link_libraries(wayland_window PRIVATE visor.host.wayland visor.host)
+endif()
+
+if("win32" IN_LIST VISOR_HOSTS)
+    add_executable(win32_window_smoke platform/win32_window_smoke/win32_window_smoke.cpp)
+    set_target_properties(win32_window_smoke PROPERTIES RUNTIME_OUTPUT_DIRECTORY
+                                                        "${VISOR_EXAMPLE_OUTPUT_DIR}")
+    target_compile_definitions(win32_window_smoke PRIVATE ${VISOR_STANDARD_CRT_DEFINITIONS})
+    target_link_libraries(win32_window_smoke PRIVATE visor.host.win32 user32 gdi32)
+    add_test(NAME visor.win32.window COMMAND win32_window_smoke)
 endif()
 
 # The image round trip: PNG in, 1bpp canvas, PNG or PBM out. Needs the vendored
 # codecs, so it only exists under features.image_png, and touches no host.
 if(VISOR_ENABLE_IMAGE_PNG)
-    add_executable(png_roundtrip png_roundtrip.cpp)
+    add_executable(png_roundtrip third_party/png_roundtrip/png_roundtrip.cpp)
+    set_target_properties(png_roundtrip PROPERTIES RUNTIME_OUTPUT_DIRECTORY
+                                                   "${VISOR_EXAMPLE_OUTPUT_DIR}")
     target_compile_definitions(png_roundtrip PRIVATE ${VISOR_STANDARD_CRT_DEFINITIONS})
     target_link_libraries(png_roundtrip PRIVATE visor.image visor.core)
     add_test(NAME visor.png_roundtrip.selftest COMMAND png_roundtrip --self-test)

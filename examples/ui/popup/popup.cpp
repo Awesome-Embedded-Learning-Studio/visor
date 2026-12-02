@@ -1,6 +1,5 @@
 // A dropdown whose open list lives on a full-screen popup layer: the list
 // hangs past its window's edge, and a press anywhere outside dismisses it.
-#include "demo_font.hpp"
 
 #include "visor/base/geometry/point.hpp"
 #include "visor/base/geometry/rect.hpp"
@@ -14,6 +13,7 @@
 #include "visor/ui/canvas_painter.hpp"
 #include "visor/ui/control_style.hpp"
 #include "visor/ui/dirty_regions.hpp"
+#include "visor/ui/font/default_bitmap_font.hpp"
 #include "visor/ui/input_router.hpp"
 #include "visor/ui/painter.hpp"
 #include "visor/ui/popup_layer.hpp"
@@ -37,7 +37,7 @@ using visor::base::PointI;
 using visor::base::RectI;
 using visor::base::SizeI;
 using visor::canvas::ColorRole;
-using visor::examples::kDemoFont;
+using visor::ui::kDefaultBitmapFont;
 
 constexpr SizeI kScreen{.w = 480, .h = 320};
 constexpr RectI kScreenBounds{.pos = {0, 0}, .size = kScreen};
@@ -55,10 +55,11 @@ class Panel final : public visor::ui::Widget {
         visor::ui::paint_outline(
             painter, bounds(), ColorRole::Border, ColorRole::Background,
             {.top_left = 4, .top_right = 4, .bottom_right = 4, .bottom_left = 4});
-        visor::ui::draw_text(painter, {bounds().pos.x + 12, bounds().pos.y + 12}, kDemoFont,
-                             "OUTPUT", ColorRole::Foreground, 1);
-        visor::ui::draw_text(painter, {bounds().pos.x + 12, bounds().pos.y + 28}, kDemoFont,
-                             "THE LIST MAY LEAVE THIS CARD", ColorRole::Muted, 1);
+        visor::ui::draw_text(painter, {bounds().pos.x + 12, bounds().pos.y + 12},
+                             kDefaultBitmapFont, "OUTPUT", ColorRole::Foreground, 1);
+        visor::ui::draw_text(painter, {bounds().pos.x + 12, bounds().pos.y + 28},
+                             kDefaultBitmapFont, "THE LIST MAY LEAVE THIS CARD", ColorRole::Muted,
+                             1);
     }
 };
 
@@ -127,10 +128,12 @@ class PopupDemo final : public visor::ui::Widget {
   protected:
     void on_draw(const visor::ui::Painter& painter) const noexcept override {
         painter.fill(bounds(), ColorRole::Background);
-        visor::ui::draw_text(painter, {24, 20}, kDemoFont, "POPUP LAYER", ColorRole::Foreground, 2);
-        visor::ui::draw_text(painter, {24, 300}, kDemoFont,
+        visor::ui::draw_text(painter, {24, 20}, kDefaultBitmapFont, "POPUP LAYER",
+                             ColorRole::Foreground, 2);
+        visor::ui::draw_text(painter, {24, 300}, kDefaultBitmapFont,
                              "CLICK THE FIELD / CLICK OUTSIDE TO DISMISS", ColorRole::Muted, 1);
-        visor::ui::draw_text(painter, {372, 300}, kDemoFont, "VISOR / 0.1", ColorRole::Muted, 1);
+        visor::ui::draw_text(painter, {372, 300}, kDefaultBitmapFont, "VISOR / 0.1",
+                             ColorRole::Muted, 1);
     }
 
   private:
@@ -147,7 +150,7 @@ class PopupDemo final : public visor::ui::Widget {
     // before the panel, and both before the layer their list lives on.
     visor::ui::PopupLayer layer_{kScreenBounds};
     Panel panel_{kPanelBounds};
-    visor::ui::Dropdown dropdown_{kDropdownBounds, kDemoFont};
+    visor::ui::Dropdown dropdown_{kDropdownBounds, kDefaultBitmapFont};
 };
 
 } // namespace

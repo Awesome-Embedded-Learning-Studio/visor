@@ -174,7 +174,7 @@ xdg-shell 的客户端代码由系统的 wayland-scanner 从系统的协议 XML 
 
 ## 亲手开一扇窗
 
-示例咱们从文件头念起，`examples/wayland_window.cpp` 是目测线，文件头说自己是 the same eyeball lane the X11 example draws, on the second real host，X11 的示例画什么它就画什么。128 乘 64 的单色画布，scale 2 开窗，画面是亮边框套八像素的棋盘格。事件循环每 100 毫秒收一个词，按下、键码、滚轮各打一行，合成器的 close 词一到就退。按需重画是桌面层的活，文件注释明说 repainting on demand is the desktop's layer, not this lane。
+示例咱们从文件头念起，`examples/platform/wayland_window/wayland_window.cpp` 是目测线，文件头说自己是 the same eyeball lane the X11 example draws, on the second real host，X11 的示例画什么它就画什么。128 乘 64 的单色画布，scale 2 开窗，画面是亮边框套八像素的棋盘格。事件循环每 100 毫秒收一个词，按下、键码、滚轮各打一行，合成器的 close 词一到就退。按需重画是桌面层的活，文件注释明说 repainting on demand is the desktop's layer, not this lane。
 
 你的桌面本来就是 Wayland 会话时，环境里已有 `WAYLAND_DISPLAY`，你直接跑：
 

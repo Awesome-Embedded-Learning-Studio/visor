@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 
 namespace visor::ui {
 
@@ -41,6 +42,12 @@ class DirtyRegions {
      */
     void push(base::RectI area) noexcept;
 
+    /** @brief Starts tracking changes to the current application theme. */
+    DirtyRegions() noexcept;
+
+    /** @return Whether the application theme changed since the last check. */
+    [[nodiscard]] bool observe_theme_change() noexcept;
+
     /** @brief Empties the list; a submitted frame leaves nothing owed. */
     void clear() noexcept { count_ = 0; }
 
@@ -68,6 +75,7 @@ class DirtyRegions {
 
     std::array<base::RectI, kCapacity> areas_{};
     std::size_t count_ = 0;
+    std::uint32_t theme_revision_;
 };
 
 } // namespace visor::ui

@@ -2,10 +2,22 @@
 
 #include "visor/base/geometry/rect.hpp"
 #include "visor/base/helpers/rect_helper.hpp"
+#include "visor/ui/application.hpp"
 
 #include <cstddef>
 
 namespace visor::ui {
+
+DirtyRegions::DirtyRegions() noexcept : theme_revision_{Application::instance().theme_revision_} {}
+
+bool DirtyRegions::observe_theme_change() noexcept {
+    const auto revision = Application::instance().theme_revision_;
+    if (theme_revision_ == revision) {
+        return false;
+    }
+    theme_revision_ = revision;
+    return true;
+}
 
 void DirtyRegions::push(base::RectI area) noexcept {
     if (area.is_empty()) {

@@ -122,7 +122,11 @@ if("wayland" IN_LIST VISOR_HOSTS)
 endif()
 add_library(
     visor.ui STATIC
+    src/ui/application.cpp
+    src/ui/font/font_database.cpp
+    src/ui/layout/text_layout.cpp
     src/ui/widgets/widget.cpp
+    src/ui/widgets/base/text/text_content.cpp
     src/ui/primitives/rectangle/rectangle.cpp
     src/ui/widgets/button/button.cpp
     src/ui/widgets/checkbox/checkbox.cpp
@@ -141,14 +145,12 @@ target_link_libraries(visor.ui PUBLIC visor.core)
 
 if(VISOR_ENABLE_DESKTOP_FONTS)
     find_package(Freetype REQUIRED)
-    add_library(visor.desktop STATIC src/desktop/font_database.cpp
-                                     src/desktop/text_layout.cpp)
-    target_compile_features(visor.desktop PUBLIC cxx_std_23)
-    target_link_libraries(visor.desktop PUBLIC visor.core PRIVATE Freetype::Freetype)
-    # Label's public definition must match in every target that includes it.
-    target_compile_definitions(visor.core INTERFACE VISOR_HAS_DESKTOP_FONTS=1)
-    target_compile_features(visor.ui PUBLIC cxx_std_23)
-    target_link_libraries(visor.ui PRIVATE visor.desktop)
+    target_sources(visor.ui PRIVATE src/ui/font/font_database_freetype.cpp
+                                    src/ui/layout/text_layout_freetype.cpp)
+    target_link_libraries(visor.ui PRIVATE Freetype::Freetype)
+else()
+    target_sources(visor.ui PRIVATE src/ui/font/font_database_stub.cpp
+                                    src/ui/layout/text_layout_stub.cpp)
 endif()
 
 # Vendored codecs, only when the build asks for runtime image decoding. With
@@ -187,8 +189,11 @@ if(VISOR_CLANG_TIDY AND UNIX)
     # tidy would parse it without its flags and report png.h as missing (CI
     # checks out without the submodules, so the path never exists there).
     list(FILTER VISOR_TIDY_SOURCES EXCLUDE REGEX "/examples/png_roundtrip\\.cpp$")
-    if(NOT VISOR_ENABLE_DESKTOP_FONTS)
-        list(FILTER VISOR_TIDY_SOURCES EXCLUDE REGEX "/(src/desktop/|tests/desktop/)")
+    # Tidy each font backend in the profile that provides its compile commands.
+    if(VISOR_ENABLE_DESKTOP_FONTS)
+        list(FILTER VISOR_TIDY_SOURCES EXCLUDE REGEX "/(font_database|text_layout)_stub\\.cpp$")
+    else()
+        list(FILTER VISOR_TIDY_SOURCES EXCLUDE REGEX "/((font_database|text_layout)_freetype\\.cpp$|tests/desktop/)")
     endif()
     # The fan-out lives in run_tidy.sh: one clang-tidy process per file
     # across every core, where a single process walks the whole list in

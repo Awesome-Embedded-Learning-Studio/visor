@@ -1,4 +1,4 @@
-#include "visor/desktop/text_layout.hpp"
+#include "visor/ui/layout/text_layout.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -8,16 +8,16 @@
 #include <optional>
 #include <string_view>
 
-#include "font_backend.hpp"
+#include "../font/font_backend.hpp"
 #include "visor/base/geometry/point.hpp"
 #include "visor/base/geometry/rect.hpp"
 #include "visor/base/helpers/rect_helper.hpp"
-#include "visor/base/text/utf8.hpp"
 #include "visor/canvas/color.hpp"
-#include "visor/desktop/font.hpp"
+#include "visor/ui/font/font.hpp"
 #include "visor/ui/painter.hpp"
+#include "visor/ui/widgets/base/text/utf8.hpp"
 
-namespace visor::desktop {
+namespace visor::ui {
 namespace {
 
 [[nodiscard]] unsigned physical_pixels(int size, double scale) noexcept {
@@ -37,13 +37,14 @@ namespace {
 
 } // namespace
 
-TextLayout::TextLayout(const FontDatabase& fonts, const Font& font, std::string_view text,
-                       double device_scale) noexcept
-    : fonts_{fonts.impl_}, pixel_size_{physical_pixels(font.pixel_size, device_scale)} {
-    const auto faces = fonts_->resolve(font);
+void TextLayout::layout_outline(const FontDatabase& fonts, const Font& font, std::string_view text,
+                                double device_scale) noexcept {
+    const auto faces = fonts.impl_->resolve(font);
     if (faces.empty()) {
         return;
     }
+    fonts_ = fonts.impl_;
+    pixel_size_ = physical_pixels(font.pixel_size, device_scale);
 
     FontDatabase::Impl::LineMetrics line{};
     for (const auto face : faces) {
@@ -128,13 +129,8 @@ TextLayout::TextLayout(const FontDatabase& fonts, const Font& font, std::string_
     }
 }
 
-base::RectI TextLayout::bounds() const noexcept {
-    const base::RectI advance{.pos = {}, .size = advance_size_};
-    return ink_bounds_.is_empty() ? advance : base::bounding_box(advance, ink_bounds_);
-}
-
-void TextLayout::draw(const ui::Painter& painter, base::PointI origin,
-                      canvas::ColorRole role) const noexcept {
+void TextLayout::draw_outline(const Painter& painter, base::PointI origin,
+                              canvas::ColorRole role) const noexcept {
     for (const auto& run : runs_) {
         for (const auto& glyph : run.glyphs_) {
             if (const auto raster =
@@ -147,4 +143,4 @@ void TextLayout::draw(const ui::Painter& painter, base::PointI origin,
     }
 }
 
-} // namespace visor::desktop
+} // namespace visor::ui

@@ -17,7 +17,6 @@
 #include "visor/ui/canvas_painter.hpp"
 #include "visor/ui/dirty_regions.hpp"
 #include "visor/ui/input_router.hpp"
-#include "visor/ui/theme.hpp"
 #include "visor/ui/widgets/widget.hpp"
 
 namespace visor::ui {
@@ -40,8 +39,7 @@ namespace visor::ui {
 template <typename CanvasT>
 void render_window(const Widget& root, CanvasT& buffer, base::RectI window,
                    const host::HostTable& host) noexcept {
-    const Theme& scheme = root.theme() != nullptr ? *root.theme() : kLightTheme;
-    const CanvasPainter<CanvasT> painter{buffer, window, scheme};
+    const CanvasPainter<CanvasT> painter{buffer, window, root.effective_theme()};
     root.draw(painter);
     static_cast<void>(host::submit_region(host, window, buffer.pixels().data(),
                                           CanvasT::kStrideBytes,
@@ -127,6 +125,9 @@ template <typename CanvasT>
             std::holds_alternative<host::KeyUp>(event)) {
             break; // one key event per round: the rhythm rule above
         }
+    }
+    if (dirty.observe_theme_change() && root.theme() == nullptr) {
+        dirty.push(base::RectI{.pos = {}, .size = screen});
     }
     render_strips(root, strip, screen, host, dirty);
     dirty.clear();

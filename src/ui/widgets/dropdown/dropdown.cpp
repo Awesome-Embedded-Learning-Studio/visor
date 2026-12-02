@@ -220,7 +220,7 @@ void Dropdown::invalidate_open_list() noexcept {
 
 void Dropdown::on_draw(const Painter& painter) const noexcept {
     const auto text = role_;
-    const auto corners = theme() != nullptr ? theme()->corner_radius : CornerRadius{};
+    const auto corners = effective_theme().corner_radius;
     paint_outline(painter, bounds(), canvas::ColorRole::Border, canvas::ColorRole::Background,
                   corners);
     if (popup_ != nullptr || !open_) {
@@ -278,7 +278,7 @@ void Dropdown::List::on_pointer_down(base::PointI at,
 }
 
 void Dropdown::List::on_draw(const Painter& painter) const noexcept {
-    const auto corners = owner_.theme() != nullptr ? owner_.theme()->corner_radius : CornerRadius{};
+    const auto corners = owner_.effective_theme().corner_radius;
     paint_outline(painter, bounds(), canvas::ColorRole::Border, canvas::ColorRole::Background,
                   corners);
     owner_.draw_rows(painter, bounds(), std::max(1, owner_.bounds().size.h));

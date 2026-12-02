@@ -6,6 +6,7 @@
 #include "visor/base/geometry/size.hpp"
 #include "visor/base/identity/id_session.hpp"
 #include "visor/canvas/color.hpp"
+#include "visor/ui/application.hpp"
 #include "visor/ui/dirty_regions.hpp"
 #include "visor/ui/painter.hpp"
 #include "visor/ui/theme.hpp"
@@ -99,6 +100,10 @@ void Widget::set_theme(const Theme* theme) noexcept {
     for (Widget* child = first_child_; child != nullptr; child = child->next_sibling_) {
         child->set_theme(theme);
     }
+}
+
+const Theme& Widget::effective_theme() const noexcept {
+    return theme_ != nullptr ? *theme_ : Application::theme();
 }
 
 bool Widget::add_child(Widget* child) noexcept {

@@ -20,7 +20,7 @@ test_hosts = ["offscreen", "posix", "cinux", "evdev", "x11", "wayland"]
 [[features]]
 name = "desktop_fonts"
 default = false
-doc = "Build the desktop font database, text layout, and label with FreeType."
+doc = "Enable FreeType loading and rendering of outline fonts in visor.ui."
 
 [[features]]
 name = "tests"

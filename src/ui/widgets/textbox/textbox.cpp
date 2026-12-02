@@ -134,7 +134,7 @@ void TextBox::on_key_down(std::uint32_t code, [[maybe_unused]] host::Modifiers m
 void TextBox::on_draw(const Painter& painter) const noexcept {
     const auto text = role_;
     const auto ground = canvas::ColorRole::Background;
-    const auto corners = theme() != nullptr ? theme()->corner_radius : CornerRadius{};
+    const auto corners = effective_theme().corner_radius;
     paint_outline(painter, bounds(), canvas::ColorRole::Border, ground, corners);
     const auto content = base::inset(bounds(), kPadding);
     const base::PointI at{

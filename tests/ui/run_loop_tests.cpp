@@ -7,9 +7,12 @@
 #include "visor/bindings/events/pointer_words.hpp"
 #include "visor/bindings/offscreen/offscreen_host.hpp"
 #include "visor/canvas/canvas.hpp"
+#include "visor/ui/application.hpp"
+#include "visor/ui/dirty_regions.hpp"
 #include "visor/ui/input_router.hpp"
 #include "visor/ui/primitives/rectangle/rectangle.hpp"
 #include "visor/ui/run_loop.hpp"
+#include "visor/ui/theme.hpp"
 #include "visor/ui/widgets/button/button.hpp"
 #include "visor/ui/widgets/checkbox/checkbox.hpp"
 
@@ -21,6 +24,32 @@ void run_run_loop_tests() {
 
     const RectI root_bounds{.pos = PointI{0, 0}, .size = SizeI{.w = 20, .h = 20}};
     const RectI button_bounds{.pos = PointI{2, 2}, .size = SizeI{.w = 6, .h = 4}};
+
+    {
+        using visor::ui::Application;
+        visor::ui::Rectangle root(root_bounds);
+        visor::host::OffscreenHost screen(20, 20);
+        visor::ui::DirtyRegions dirty;
+        visor::ui::InputRouter input;
+        const auto host = screen.table();
+        Canvas<SizeI{.w = 20, .h = 10}> strip;
+        root.set_dirty_sink(&dirty);
+        VISOR_CHECK_EQ(visor::ui::run_dirty(host, root, input, strip, root_bounds.size, dirty), 0);
+        VISOR_CHECK_EQ(screen.flush_count(), 0);
+        Application::set_theme(visor::ui::kDarkTheme);
+        VISOR_CHECK_EQ(visor::ui::run_dirty(host, root, input, strip, root_bounds.size, dirty), 0);
+        VISOR_CHECK_EQ(screen.flush_count(), 2);
+        VISOR_CHECK(!screen.get({3, 3}));
+        VISOR_CHECK_EQ(visor::ui::run_dirty(host, root, input, strip, root_bounds.size, dirty), 0);
+        VISOR_CHECK_EQ(screen.flush_count(), 2);
+        Application::set_theme(visor::ui::kLightTheme);
+        VISOR_CHECK_EQ(visor::ui::run_dirty(host, root, input, strip, root_bounds.size, dirty), 0);
+        VISOR_CHECK_EQ(screen.flush_count(), 4);
+        VISOR_CHECK(screen.get({3, 3}));
+        root.set_theme(&visor::ui::kDarkTheme);
+        VISOR_CHECK_EQ(visor::ui::run_dirty(host, root, input, strip, root_bounds.size, dirty), 0);
+        VISOR_CHECK(!screen.get({3, 3}));
+    }
 
     // Key and movement events over a tree without any handler: they are
     // consumed, the frame still goes out, nothing breaks. The pointer move

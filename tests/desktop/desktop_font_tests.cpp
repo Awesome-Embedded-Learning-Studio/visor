@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <string>
 #include <string_view>
 
 #include "visor/base/geometry/point.hpp"
@@ -13,10 +14,11 @@
 #include "visor/canvas/canvas.hpp"
 #include "visor/canvas/color.hpp"
 #include "visor/canvas/pixel_traits.hpp"
-#include "visor/desktop/font.hpp"
-#include "visor/desktop/text_layout.hpp"
 #include "visor/draw/coverage_bitmap.hpp"
+#include "visor/ui/application.hpp"
 #include "visor/ui/canvas_painter.hpp"
+#include "visor/ui/font/font.hpp"
+#include "visor/ui/layout/text_layout.hpp"
 #include "visor/ui/theme.hpp"
 #include "visor/ui/widgets/label/label.hpp"
 
@@ -26,12 +28,12 @@ using visor::base::PointI;
 using visor::base::RectI;
 using visor::base::SizeI;
 using visor::canvas::ColorRole;
-using visor::desktop::Font;
-using visor::desktop::FontDatabase;
-using visor::desktop::FontLoadError;
-using visor::desktop::TextLayout;
 using visor::ui::CanvasPainter;
+using visor::ui::Font;
+using visor::ui::FontDatabase;
+using visor::ui::FontLoadError;
 using visor::ui::Label;
+using visor::ui::TextLayout;
 
 constexpr int kFontPixels = 24;
 constexpr std::string_view kMixed = "A 中文 A";
@@ -42,14 +44,22 @@ constexpr auto kForeground = visor::canvas::Ink::white().argb;
 constexpr SizeI kFrameSize{.w = 116, .h = 48};
 using ColorCanvas = visor::canvas::Canvas<kFrameSize, visor::canvas::Xrgb8888Traits>;
 
+std::string utf8_path(const std::filesystem::path& path) {
+    const auto utf8 = path.u8string();
+    return {utf8.begin(), utf8.end()};
+}
+
 void checks_font_loading(const std::filesystem::path& fixtures, FontDatabase& fonts) {
-    VISOR_CHECK(fonts.add_file(fixtures / "missing.ttf") ==
+    VISOR_CHECK(FontDatabase::supports_file_loading());
+    VISOR_CHECK(fonts.add_file("\xff") == std::unexpected(FontLoadError::FileUnreadable));
+    VISOR_CHECK(fonts.add_file(utf8_path(fixtures / "missing.ttf")) ==
                 std::unexpected(FontLoadError::FileUnreadable));
-    VISOR_CHECK(fonts.add_file(fixtures / "make_test_fonts.py") ==
+    VISOR_CHECK(fonts.add_file(utf8_path(fixtures / "make_test_fonts.py")) ==
                 std::unexpected(FontLoadError::FaceUnavailable));
-    VISOR_CHECK(fonts.add_file(fixtures / "visor-test-latin.ttf", kLatin) == kLatin);
-    VISOR_CHECK(fonts.add_file(fixtures / "visor-test-latin-bold.ttf", kLatin) == kLatin);
-    VISOR_CHECK(fonts.add_file(fixtures / "visor-test-cjk.otf") == kChinese);
+    VISOR_CHECK(fonts.add_file(utf8_path(fixtures / "visor-test-latin.ttf"), kLatin) == kLatin);
+    VISOR_CHECK(fonts.add_file(utf8_path(fixtures / "visor-test-latin-bold.ttf"), kLatin) ==
+                kLatin);
+    VISOR_CHECK(fonts.add_file(utf8_path(fixtures / "visor-test-cjk.otf")) == kChinese);
     fonts.set_default_family(kLatin);
 }
 
@@ -168,7 +178,7 @@ void label_draws_the_measured_text(FontDatabase& fonts) {
     label.set_text("中文");
     const TextLayout chinese{fonts, font, "中文"};
     VISOR_CHECK_EQ(label.bounds(), (RectI{.pos = origin, .size = chinese.bounds().size}));
-    label.set_device_scale(1.5);
+    VISOR_CHECK(label.set_device_scale(1.5));
     const TextLayout large{fonts, font, "中文", 1.5};
     VISOR_CHECK_EQ(label.bounds().pos, origin);
     VISOR_CHECK_EQ(label.bounds().size, large.bounds().size);
@@ -177,14 +187,14 @@ void label_draws_the_measured_text(FontDatabase& fonts) {
     label.set_text("A ");
     const int regular_width = label.bounds().size.w;
     const Font bold{.family = "Latin", .pixel_size = kFontPixels, .weight = 700};
-    label.set_font(bold);
+    VISOR_CHECK(label.set_font(bold));
     const TextLayout bold_layout{fonts, bold, "A ", 1.5};
     VISOR_CHECK_EQ(label.text(), "A ");
     VISOR_CHECK_EQ(label.bounds(), (RectI{.pos = origin, .size = bold_layout.bounds().size}));
     VISOR_CHECK(label.bounds().size.w > regular_width);
 }
 
-void shares_one_bounded_cache_across_sizes(const std::filesystem::path& file) {
+void shares_one_bounded_cache_across_sizes(std::string_view file) {
     const auto draw_a = [](const FontDatabase& fonts, int pixels) {
         const TextLayout layout{fonts, Font{.pixel_size = pixels}, "A"};
         ColorCanvas canvas;
@@ -214,6 +224,24 @@ void shares_one_bounded_cache_across_sizes(const std::filesystem::path& file) {
     VISOR_CHECK(uncached.add_file(file).has_value());
     VISOR_CHECK(std::ranges::equal(draw_a(uncached, kFontPixels).pixels(), small.pixels()));
     VISOR_CHECK_EQ(uncached.cached_glyph_bytes(), 0U);
+}
+
+void configures_default_labels_from_the_application(const std::filesystem::path& fixtures) {
+    using visor::ui::Application;
+    Label inherited{PointI{3, 4}, "A"};
+    const auto bitmap_size = inherited.bounds().size;
+    VISOR_CHECK(Application::add_font_file(utf8_path(fixtures / "visor-test-latin.ttf"), kLatin) ==
+                kLatin);
+    VISOR_CHECK(inherited.bounds().size != bitmap_size);
+    Application::set_default_font({.family = "Latin", .pixel_size = kFontPixels});
+    Label fixed{PointI{3, 4}, "A"};
+    VISOR_CHECK(fixed.set_font({.family = "Latin", .pixel_size = kFontPixels}));
+    const auto fixed_size = fixed.bounds().size;
+    VISOR_CHECK_EQ(inherited.bounds().size, fixed_size);
+    Application::set_default_font({.family = "Latin", .pixel_size = 2 * kFontPixels});
+    VISOR_CHECK(inherited.bounds().size.w > fixed_size.w);
+    VISOR_CHECK_EQ(inherited.bounds().pos, (PointI{3, 4}));
+    VISOR_CHECK_EQ(fixed.bounds().size, fixed_size);
 }
 
 void blends_coverage_on_rgb565_and_mono() {
@@ -252,7 +280,8 @@ int main() {
     if (visor::testing::failure_count() == 0) {
         lays_out_mixed_text_with_matching_and_fallback(fonts);
         label_draws_the_measured_text(fonts);
-        shares_one_bounded_cache_across_sizes(fixtures / "visor-test-latin.ttf");
+        shares_one_bounded_cache_across_sizes(utf8_path(fixtures / "visor-test-latin.ttf"));
+        configures_default_labels_from_the_application(fixtures);
     }
     blends_coverage_on_rgb565_and_mono();
     return visor::testing::failure_count() == 0 ? 0 : 1;

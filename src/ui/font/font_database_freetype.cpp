@@ -1,4 +1,4 @@
-#include "visor/desktop/font.hpp"
+#include "visor/ui/font/font.hpp"
 
 #include <freetype/freetype.h>
 #include <freetype/ftimage.h>
@@ -24,9 +24,26 @@
 #include <vector>
 
 #include "font_backend.hpp"
+#include "visor/ui/widgets/base/text/utf8.hpp"
 
-namespace visor::desktop {
+namespace visor::ui {
 namespace {
+
+[[nodiscard]] bool valid_font_path(std::string_view path) noexcept {
+    if (path.empty()) {
+        return false;
+    }
+    std::size_t pos = 0;
+    while (pos < path.size()) {
+        const auto start = pos;
+        const auto codepoint = base::text::decode_utf8_next(path, pos);
+        if (codepoint == 0 ||
+            (codepoint == base::text::kReplacementCodePoint && pos - start == 1)) {
+            return false;
+        }
+    }
+    return true;
+}
 
 // The C++ stream opens the native path, including wide paths on Windows.
 // FreeType reads font tables from it on demand.
@@ -136,14 +153,22 @@ FontDatabase::FontDatabase(std::size_t cache_bytes) noexcept
 
 FontDatabase::~FontDatabase() = default;
 
+bool FontDatabase::supports_file_loading() noexcept {
+    return true;
+}
+
 std::expected<std::string, FontLoadError>
-FontDatabase::add_file(const std::filesystem::path& path, std::string_view family,
+FontDatabase::add_file(std::string_view path, std::string_view family,
                        std::uint16_t face_index) noexcept {
     if (impl_->library == nullptr) {
         return std::unexpected(FontLoadError::LibraryUnavailable);
     }
     auto face = std::make_unique<Impl::Face>();
-    if (!face->stream.open(path)) {
+    if (!valid_font_path(path)) {
+        return std::unexpected(FontLoadError::FileUnreadable);
+    }
+    const std::u8string utf8{path.begin(), path.end()};
+    if (!face->stream.open(std::filesystem::path{utf8})) {
         return std::unexpected(FontLoadError::FileUnreadable);
     }
 
@@ -322,4 +347,4 @@ FontDatabase::Impl::RasterGlyph FontDatabase::Impl::remember(GlyphKey key,
     return entry.raster();
 }
 
-} // namespace visor::desktop
+} // namespace visor::ui

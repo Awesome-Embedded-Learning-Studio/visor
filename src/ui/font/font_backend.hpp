@@ -21,10 +21,10 @@
 #include "visor/base/geometry/point.hpp"
 #include "visor/base/geometry/rect.hpp"
 #include "visor/base/geometry/size.hpp"
-#include "visor/desktop/font.hpp"
 #include "visor/draw/coverage_bitmap.hpp"
+#include "visor/ui/font/font.hpp"
 
-namespace visor::desktop {
+namespace visor::ui {
 
 /** @brief Owns the registered faces and provides metrics and coverage to text layouts. */
 struct FontDatabase::Impl {
@@ -107,4 +107,4 @@ struct FontDatabase::Impl {
 
 inline constexpr int kUnitsPerPixel = 64;
 
-} // namespace visor::desktop
+} // namespace visor::ui

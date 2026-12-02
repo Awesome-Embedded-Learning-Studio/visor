@@ -16,7 +16,7 @@
 namespace visor::ui {
 
 Application& Application::instance() noexcept {
-    static constinit Application app;
+    static Application app;
     return app;
 }
 

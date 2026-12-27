@@ -10,13 +10,13 @@
 #include "visor/canvas/canvas.hpp"
 #include "visor/canvas/color.hpp"
 #include "visor/draw/mono_font.hpp"
-#include "visor/ui/canvas_painter.hpp"
-#include "visor/ui/dirty_regions.hpp"
-#include "visor/ui/input_router.hpp"
-#include "visor/ui/popup_layer.hpp"
+#include "visor/ui/painter/canvas_painter.hpp"
 #include "visor/ui/primitives/rectangle/rectangle.hpp"
-#include "visor/ui/run_loop.hpp"
+#include "visor/ui/runtime/dirty_regions.hpp"
+#include "visor/ui/runtime/input_router.hpp"
+#include "visor/ui/runtime/run_loop.hpp"
 #include "visor/ui/widgets/dropdown/dropdown.hpp"
+#include "visor/ui/widgets/popup_layer/popup_layer.hpp"
 #include "visor/ui/widgets/radio/radio.hpp"
 
 #include <cstddef>

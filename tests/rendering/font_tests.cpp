@@ -6,8 +6,8 @@
 #include "visor/canvas/canvas.hpp"
 #include "visor/canvas/color.hpp"
 #include "visor/draw/mono_font.hpp"
-#include "visor/ui/canvas_painter.hpp"
-#include "visor/ui/text.hpp"
+#include "visor/ui/font/text.hpp"
+#include "visor/ui/painter/canvas_painter.hpp"
 
 #include <cstddef>
 #include <cstdint>

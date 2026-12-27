@@ -6,10 +6,10 @@
 #include "visor/bindings/events/pointer_words.hpp"
 #include "visor/bindings/offscreen/offscreen_host.hpp"
 #include "visor/canvas/canvas.hpp"
-#include "visor/ui/input_router.hpp"
-#include "visor/ui/painter.hpp"
+#include "visor/ui/painter/painter.hpp"
 #include "visor/ui/primitives/rectangle/rectangle.hpp"
-#include "visor/ui/run_loop.hpp"
+#include "visor/ui/runtime/input_router.hpp"
+#include "visor/ui/runtime/run_loop.hpp"
 #include "visor/ui/widgets/button/button.hpp"
 #include "visor/ui/widgets/widget.hpp"
 

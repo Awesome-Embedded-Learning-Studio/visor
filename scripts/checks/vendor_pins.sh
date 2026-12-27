@@ -7,9 +7,7 @@
 # pins the repository records against what is actually checked out, and checks
 # that no worktree carries uncommitted changes.
 #
-# A submodule that was never initialized is skipped, not failed: CI checks out
-# without submodules and never builds the image layer, so failing there would
-# punish the default build for a dependency it does not use.
+# Only the optional image dependencies may be absent. Every profile uses aex.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
@@ -20,6 +18,7 @@ fail() {
 
 checked=0
 skipped=0
+git ls-files --error-unmatch -- third_party/base/aex >/dev/null || fail "缺少 aex 子模块记录"
 
 while read -r first second _; do
     # git prefixes the sha: " " in step with the index, "+" checked out at a
@@ -27,6 +26,7 @@ while read -r first second _; do
     # the leading space, so the normal case arrives as a bare sha.
     case "$first" in
         -*)
+            [[ "$second" != third_party/base/aex ]] || fail "aex 未初始化"
             echo "vendor pins: skip ${second} (not initialized)"
             skipped=$((skipped + 1))
             continue

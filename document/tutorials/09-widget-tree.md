@@ -20,7 +20,7 @@ void on_draw(draw::Pen<canvas::MonoCanvas>& pen) const noexcept;
 
 `canvas::MonoCanvas` 这个类型不存在。画布类型叫 `Canvas`，而且宽高在模板参数里，`Canvas<SizeI{13, 5}>` 和 `Canvas<SizeI{20, 20}>` 是两个不同的类型。控件要是拿具体画布类型当参数，整棵控件树就被锁死在一个屏幕尺寸上。控件要是自己变成模板，就违背了运行时对象这条规格。两条路都不通，说明问题出在问题本身：控件不该直接认识画布，中间缺一层。
 
-缺的这层叫 `Painter`（`include/visor/ui/painter.hpp`），一个只有两个虚函数的接口：
+缺的这层叫 `Painter`（`include/visor/ui/painter/painter.hpp`），一个只有两个虚函数的接口：
 
 ```cpp
 class Painter {
@@ -33,7 +33,7 @@ class Painter {
 };
 ```
 
-控件只认识这个接口，永远不知道背后是哪个画布。绑定的活交给一个模板适配器 `CanvasPainter<CanvasT>`（`include/visor/ui/canvas_painter.hpp`）：它借来一个画布，每次落笔临时造一支 `Pen`，把调用原样转发过去。第五章的越界静默、半开矩形语义，全都留在笔那一层，一行没动。
+控件只认识这个接口，永远不知道背后是哪个画布。绑定的活交给一个模板适配器 `CanvasPainter<CanvasT>`（`include/visor/ui/painter/canvas_painter.hpp`）：它借来一个画布，每次落笔临时造一支 `Pen`，把调用原样转发过去。第五章的越界静默、半开矩形语义，全都留在笔那一层，一行没动。
 
 这就是这一章的接口决定：模板层（笔、画布、几何）和对象层（控件）各自成立，`Painter` 是两层之间唯一的缝。跑循环的代码里有画布，它造一个 `CanvasPainter`，以 `const Painter&` 的身份递给控件树。控件从头到尾不知道画布的存在。
 
@@ -41,7 +41,7 @@ class Painter {
 
 ## Widget 基类：一棵树两种走法
 
-`include/visor/ui/widgets/widget.hpp` 里是基类的全部声明，实现在 `src/ui/widgets/widget.cpp`。每个控件三样东西：一块边界矩形、一个可见开关、一张孩子链表。控件的家园按类分目录：交互控件一组源码住 `ui/widgets/` 下的自己的子目录（按钮在 `ui/widgets/button/`），非交互的展示物归 `ui/primitives/`（矩形在 `ui/primitives/rectangle/`），painter、run_loop 这些公共件留 `ui/` 根上，它们不是控件，是控件脚下的地板。
+`include/visor/ui/widgets/widget.hpp` 里是基类的全部声明，实现在 `src/ui/widgets/widget.cpp`。每个控件三样东西：一块边界矩形、一个可见开关、一张孩子链表。控件的家园按类分目录：交互控件一组源码住 `ui/widgets/` 下的自己的子目录（按钮在 `ui/widgets/button/`），非交互的展示物归 `ui/primitives/`（矩形在 `ui/primitives/rectangle/`），画笔接口和它的适配器在 `ui/painter/`，运行循环在 `ui/runtime/`，它们不是控件，是控件脚下的地板。
 
 孩子表是一条双向链表。每个控件记着头一个孩子、末一个孩子、前一个兄弟、后一个兄弟，孩子仍由使用者构造和持有，树只把它们的地址挂成一串，不加分配，也没有数量上限。`add_child` 拒绝三件事：空指针、已经有父控件的控件、以及会把控件挂成自己祖先的调用，成环的树递归走不完。调用方自己看着办，核心不终止。
 
@@ -160,7 +160,7 @@ template <typename CanvasT>
 
 循环留给使用者：`run_once` 跑一轮就返回，返回值是这一轮消耗掉的事件数。核心不做死循环，什么时候停是外面的事。
 
-两个模板又出现在这里：`run_once` 模板挂在画布类型上（它负责造 `CanvasPainter`，这是全仓库唯一同时摸到画布和控件树的地方），`submit_frame` 第五章起就是模板。分发函数 `dispatch_event` 不是模板，定义住在 `src/ui/run_loop.cpp`，头文件里只有声明，第八章说过的头文件卫生口径在这里继续执行。
+两个模板又出现在这里：`run_once` 模板挂在画布类型上（它负责造 `CanvasPainter`，这是全仓库唯一同时摸到画布和控件树的地方），`submit_frame` 第五章起就是模板。分发函数 `dispatch_event` 不是模板，定义住在 `src/ui/runtime/input_router.cpp`，头文件里只有声明，第八章说过的头文件卫生口径在这里继续执行。
 
 `submit_frame` 的返回值被显式弃掉了，带注释。表里没有 flush 项时它返回 false，帧发不出去，但核心不终止——这与 `try_poll_event` 对缺失项读成 false 的口径是同一条：边界上的缺失安静降级，调用方在意就在装配表的时候查一次，不用每一轮查。
 

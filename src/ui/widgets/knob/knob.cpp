@@ -5,15 +5,16 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "visor/base/geometry/angle.hpp"
 #include "visor/base/geometry/point.hpp"
 #include "visor/base/geometry/rect.hpp"
 #include "visor/base/helpers/rect_helper.hpp"
 #include "visor/bindings/events/key_words.hpp"
 #include "visor/bindings/events/modifiers.hpp"
 #include "visor/canvas/color.hpp"
-#include "visor/ui/painter.hpp"
-#include "visor/ui/stroke.hpp"
-#include "visor/ui/theme.hpp"
+#include "visor/ui/painter/painter.hpp"
+#include "visor/ui/shapes/stroke.hpp"
+#include "visor/ui/style/theme.hpp"
 #include "visor/ui/widgets/widget.hpp"
 
 namespace {
@@ -23,8 +24,8 @@ using visor::base::RectI;
 using visor::canvas::ColorRole;
 using visor::ui::Painter;
 
-/** The sine table's unit: one unit of sine is 1/4096 of a full swing. */
-constexpr int kSineScale = 4096;
+using visor::base::kSineScale;
+using visor::base::sine_degrees;
 /**
  * The face starts at the lower-left and sweeps 270 degrees to the lower-right,
  * leaving the gap at six o'clock.
@@ -39,27 +40,6 @@ constexpr int kFaceSteps = (kDialSweepDegrees * kAngleSteps) / 360;
 constexpr int kDialStartIndex = (kDialStartDegrees * kAngleSteps) / 360;
 /** The gap's two halves, each clamped to its nearer end. */
 constexpr int kGapHalf = (kAngleSteps - kFaceSteps) / 2;
-
-// Bhaskara I's sine approximation in fixed point: for d in [0, 180],
-// sin(d) ~= 4d(180-d) / (40500 - d(180-d)). The quadrants fold in around the
-// two halves, so the call costs a few integer multiplies and one divide --
-// enough accuracy for a dial whose whole face is a few dozen pixels across.
-constexpr int sine_degrees(int degrees) noexcept {
-    int d = degrees % 360;
-    if (d < 0) {
-        d += 360;
-    }
-    int sign = 1;
-    if (d >= 180) {
-        d -= 180;
-        sign = -1;
-    }
-    if (d > 90) {
-        d = 180 - d;
-    }
-    const int product = d * (180 - d);
-    return sign * ((4 * product * kSineScale) / (40500 - product));
-}
 
 /**
  * One screen-space direction, y pointing down: index 0 is east, 64 south,
@@ -221,21 +201,9 @@ void Knob::on_draw(const Painter& painter) const noexcept {
     // takes the ground back, and the pointer and ticks land on the ground.
     const int clamped_radius = std::min(r, 255);
     const auto outer_radius = static_cast<std::uint8_t>(clamped_radius);
-    painter.fill_rounded(disc, face,
-                         CornerRadius{
-                             .top_left = outer_radius,
-                             .top_right = outer_radius,
-                             .bottom_right = outer_radius,
-                             .bottom_left = outer_radius,
-                         });
+    painter.fill_rounded(disc, face, uniform_corners(outer_radius));
     const auto inner_radius = static_cast<std::uint8_t>(std::max(0, clamped_radius - 3));
-    painter.fill_rounded(base::inset(disc, 3), ground,
-                         CornerRadius{
-                             .top_left = inner_radius,
-                             .top_right = inner_radius,
-                             .bottom_right = inner_radius,
-                             .bottom_left = inner_radius,
-                         });
+    painter.fill_rounded(base::inset(disc, 3), ground, uniform_corners(inner_radius));
     // Eleven ticks across the face, one pixel wide, one pixel inside the ring.
     if (r >= 8) {
         for (int i = 0; i <= 10; ++i) {

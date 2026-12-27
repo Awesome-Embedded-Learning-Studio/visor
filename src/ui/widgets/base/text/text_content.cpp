@@ -1,18 +1,20 @@
 #include "visor/ui/widgets/base/text/text_content.hpp"
 
+#include <string>
 #include <string_view>
 #include <utility>
 
 #include "visor/base/geometry/point.hpp"
 #include "visor/base/geometry/rect.hpp"
 #include "visor/base/geometry/size.hpp"
+#include "visor/base/memory/host_ptr.hpp"
 #include "visor/canvas/color.hpp"
 #include "visor/draw/mono_font.hpp"
-#include "visor/ui/application.hpp"
 #include "visor/ui/font/font.hpp"
+#include "visor/ui/font/text.hpp"
 #include "visor/ui/layout/text_layout.hpp"
-#include "visor/ui/painter.hpp"
-#include "visor/ui/text.hpp"
+#include "visor/ui/painter/painter.hpp"
+#include "visor/ui/runtime/application.hpp"
 #include "visor/ui/widgets/base/text/database_text.hpp"
 #include "visor/ui/widgets/label/label.hpp"
 
@@ -34,8 +36,9 @@ void BitmapText::draw(const Painter& painter, base::PointI origin) const noexcep
     draw_text(painter, origin, font_, text_, role_, scale_);
 }
 
-void BitmapText::set_text(std::string_view text) noexcept {
+bool BitmapText::set_text(std::string_view text) noexcept {
     text_ = text;
+    return true;
 }
 
 TextUpdate BitmapText::set_font(Font /*font*/) noexcept {
@@ -48,8 +51,9 @@ TextUpdate BitmapText::set_device_scale(double /*scale*/) noexcept {
 
 DatabaseText::DatabaseText(const FontDatabase& database, std::string_view utf8, Font request,
                            canvas::ColorRole role) noexcept
-    : fonts_{database}, text_{utf8}, font_{std::move(request)}, role_{role},
-      layout_{fonts_, font_, text_} {}
+    : fonts_{database}, font_{std::move(request)}, role_{role} {
+    set_text(utf8);
+}
 
 DatabaseText::DatabaseText(Label& owner, std::string_view utf8, canvas::ColorRole role) noexcept
     : DatabaseText{Application::instance().font_database(), utf8, Application::default_font(),
@@ -84,8 +88,10 @@ void DatabaseText::leave_defaults() noexcept {
 
 void DatabaseText::apply_default_font(const Font& font) noexcept {
     font_ = font;
-    relayout();
-    owner_->resize_to_text(size());
+    if (valid()) {
+        relayout();
+        owner_->resize_to_text(size());
+    }
 }
 
 std::string_view DatabaseText::text() const noexcept {
@@ -93,17 +99,40 @@ std::string_view DatabaseText::text() const noexcept {
 }
 
 base::SizeI DatabaseText::size() const noexcept {
-    return layout_.bounds().size;
+    return layout_ ? layout_->bounds().size : base::SizeI{};
 }
 
 void DatabaseText::draw(const Painter& painter, base::PointI origin) const noexcept {
-    const auto offset = layout_.bounds().pos;
-    layout_.draw(painter, {origin.x - offset.x, origin.y - offset.y}, role_);
+    if (layout_) {
+        const auto offset = layout_->bounds().pos;
+        layout_->draw(painter, {origin.x - offset.x, origin.y - offset.y}, role_);
+    }
 }
 
-void DatabaseText::set_text(std::string_view text) noexcept {
-    text_ = text;
+bool DatabaseText::set_text(std::string_view text) noexcept {
+    // A view of the old text can be the input. Move overlapping ranges and
+    // never release the old storage before a replacement has succeeded.
+    if (text.size() <= inline_.size()) {
+        if (!text.empty()) {
+            std::char_traits<char>::move(inline_.data(), text.data(), text.size());
+        }
+        text_ = {inline_.data(), text.size()};
+        extra_.reset();
+    } else {
+        if (!extra_ || text.size() > extra_.get_deleter().bytes) {
+            auto next = base::try_host_buffer<char>(text.size());
+            if (!next) {
+                return false;
+            }
+            std::char_traits<char>::copy(next.get(), text.data(), text.size());
+            extra_ = std::move(next);
+        } else {
+            std::char_traits<char>::move(extra_.get(), text.data(), text.size());
+        }
+        text_ = {extra_.get(), text.size()};
+    }
     relayout();
+    return true;
 }
 
 TextUpdate DatabaseText::set_font(Font font) noexcept {
@@ -123,7 +152,7 @@ TextUpdate DatabaseText::set_device_scale(double scale) noexcept {
 }
 
 void DatabaseText::relayout() noexcept {
-    layout_ = TextLayout{fonts_, font_, text_, device_scale_};
+    layout_.emplace(fonts_, font_, text_, device_scale_);
 }
 
 } // namespace visor::ui::detail

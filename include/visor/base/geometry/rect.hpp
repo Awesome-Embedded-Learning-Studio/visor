@@ -5,8 +5,6 @@
 
 #pragma once
 
-#include <concepts>
-
 #include "visor/base/concepts/arithmetic.hpp"
 #include "visor/base/geometry/point.hpp"
 #include "visor/base/geometry/size.hpp"

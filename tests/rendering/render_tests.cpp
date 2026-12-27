@@ -14,12 +14,13 @@
 #include "visor/canvas/canvas.hpp"
 #include "visor/canvas/color.hpp"
 #include "visor/canvas/pixel_traits.hpp"
-#include "visor/ui/canvas_painter.hpp"
-#include "visor/ui/dirty_regions.hpp"
-#include "visor/ui/input_router.hpp"
+#include "visor/draw/pixel_source.hpp"
+#include "visor/ui/painter/canvas_painter.hpp"
 #include "visor/ui/primitives/rectangle/rectangle.hpp"
-#include "visor/ui/run_loop.hpp"
-#include "visor/ui/theme.hpp"
+#include "visor/ui/runtime/dirty_regions.hpp"
+#include "visor/ui/runtime/input_router.hpp"
+#include "visor/ui/runtime/run_loop.hpp"
+#include "visor/ui/style/theme.hpp"
 #include "visor/ui/widgets/button/button.hpp"
 #include "visor/ui/widgets/checkbox/checkbox.hpp"
 #include "visor/ui/widgets/widget.hpp"
@@ -34,6 +35,8 @@ using visor::canvas::ColorRole;
 using visor::canvas::Ink;
 using visor::canvas::Rgb565Traits;
 using visor::canvas::Xrgb8888Traits;
+using visor::draw::PixelSource;
+using visor::host::PixelFormat;
 using visor::ui::DirtyRegions;
 using visor::ui::Rectangle;
 using visor::ui::Widget;
@@ -444,7 +447,7 @@ void run_render_tests() {
     VISOR_CHECK(tail_buffer.get(PointI{0, 4}) == false); // below the window
     VISOR_CHECK(tail_buffer.get(PointI{19, 7}) == false);
 
-    // The image verb, window half: a 6x6 XRGB8888 image pasted at (12, 12)
+    // Source colors, window half: a 6x6 XRGB8888 image pasted at (12, 12)
     // against the same 10x10 window -- only its top-left 3x3 share is inside,
     // so the buffer sees three rows of three words and nothing beyond. Each
     // word is its own ink: on this mono canvas a red word folds to lit, a
@@ -454,45 +457,39 @@ void run_render_tests() {
         image_buffer.set_clear(false);
         const visor::ui::CanvasPainter image_painter{
             image_buffer, RectI{.pos = PointI{5, 5}, .size = SizeI{.w = 10, .h = 10}}};
-        constexpr std::array<std::uint32_t, 36> black_words{};
-        image_painter.draw_image(PointI{12, 12}, black_words.data(), 6, 6, 6);
+        constexpr SizeI square{.w = 6, .h = 6};
+        using Tile = Canvas<square, Xrgb8888Traits>;
+        Tile tile;
+        const PixelSource picture{PixelFormat::XRGB8888, square, tile.pixels(), Tile::kStrideBytes};
+        image_painter.draw_pixels(PointI{12, 12}, picture);
         VISOR_CHECK_EQ(image_buffer.get(PointI{7, 7}), false); // scene (12, 12), black word
-        constexpr std::array<std::uint32_t, 36> red_words{
-            0xffc00000, 0xffc00000, 0xffc00000, 0xffc00000, 0xffc00000, 0xffc00000,
-            0xffc00000, 0xffc00000, 0xffc00000, 0xffc00000, 0xffc00000, 0xffc00000,
-            0xffc00000, 0xffc00000, 0xffc00000, 0xffc00000, 0xffc00000, 0xffc00000,
-            0xffc00000, 0xffc00000, 0xffc00000, 0xffc00000, 0xffc00000, 0xffc00000,
-            0xffc00000, 0xffc00000, 0xffc00000, 0xffc00000, 0xffc00000, 0xffc00000,
-            0xffc00000, 0xffc00000, 0xffc00000, 0xffc00000, 0xffc00000, 0xffc00000,
-        };
-        image_painter.draw_image(PointI{12, 12}, red_words.data(), 6, 6, 6);
+        tile.fill(0xffc00000U);
+        image_painter.draw_pixels(PointI{12, 12}, picture);
         VISOR_CHECK_EQ(image_buffer.get(PointI{7, 7}), true);    // scene (12, 12), red word
         VISOR_CHECK_EQ(image_buffer.get(PointI{9, 9}), true);    // scene (14, 14), last inside
         VISOR_CHECK_EQ(image_buffer.get(PointI{10, 10}), false); // scene (15, 15), outside
     }
 
-    // The image verb, folding half: the same words through each format's
+    // Source colors, folding half: the same words through each format's
     // own traits -- the color targets keep their channels (565 quantized,
     // XRGB8888 verbatim with alpha forced), and the mono target keeps only
     // the polarity.
     {
         constexpr std::uint32_t red_word = 0xffc00000;
-        constexpr std::array<std::uint32_t, 4> picture{
-            red_word,
-            0xff000000,
-            0xffffffff,
-            red_word,
+        constexpr std::array<std::uint8_t, 16> rows{
+            0, 0, 0xc0, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0, 0, 0xc0, 0x42,
         };
+        const PixelSource picture{PixelFormat::XRGB8888, {.w = 2, .h = 2}, rows, 8};
         Canvas<SizeI{.w = 2, .h = 2}, Rgb565Traits> five;
         const visor::ui::CanvasPainter five_painter{five};
-        five_painter.draw_image(PointI{0, 0}, picture.data(), 2, 2, 2);
+        five_painter.draw_pixels(PointI{0, 0}, picture);
         VISOR_CHECK_EQ(five.get(PointI{0, 0}), Rgb565Traits::from_ink(Ink{red_word}));
         VISOR_CHECK_EQ(five.get(PointI{1, 0}), Rgb565Traits::from_ink(Ink::black()));
         VISOR_CHECK_EQ(five.get(PointI{0, 1}), Rgb565Traits::from_ink(Ink::white()));
 
         Canvas<SizeI{.w = 2, .h = 2}, Xrgb8888Traits> deep;
         const visor::ui::CanvasPainter deep_painter{deep};
-        deep_painter.draw_image(PointI{0, 0}, picture.data(), 2, 2, 2);
+        deep_painter.draw_pixels(PointI{0, 0}, picture);
         VISOR_CHECK_EQ(deep.get(PointI{0, 0}), red_word);
         VISOR_CHECK_EQ(deep.get(PointI{1, 1}), red_word);
         VISOR_CHECK_EQ(deep.get(PointI{1, 0}), 0xff000000U);
@@ -500,7 +497,7 @@ void run_render_tests() {
         Canvas<SizeI{.w = 2, .h = 2}> mono;
         mono.set_clear(false);
         const visor::ui::CanvasPainter mono_painter{mono};
-        mono_painter.draw_image(PointI{0, 0}, picture.data(), 2, 2, 2);
+        mono_painter.draw_pixels(PointI{0, 0}, picture);
         VISOR_CHECK_EQ(mono.get(PointI{0, 0}), true);  // red is ink
         VISOR_CHECK_EQ(mono.get(PointI{1, 0}), false); // black is not
         VISOR_CHECK_EQ(mono.get(PointI{0, 1}), true);  // white is

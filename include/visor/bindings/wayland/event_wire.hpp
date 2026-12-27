@@ -50,8 +50,8 @@ inline constexpr std::uint32_t kModSuper = 0x40;
  *
  * The protocol hands over the kernel's own key code (linux/input-event-codes.h
  * numbering, with none of X's +8). That is the evdev convention the core
- * already speaks, so the whole evdev line applies: Backspace, Tab, Enter and
- * Space ride their evdev values unchanged, and only the arrows move, onto the
+ * already speaks, so the whole evdev line applies: Escape, Backspace, Tab,
+ * Enter and Space retain their evdev values, and only the arrows move onto the
  * core's out-of-band values from events.hpp -- evdev's 103 to 108 sit inside
  * printable ASCII, the collision B16 settled for every host. Every other code
  * passes through untouched, modifier keys included; the core compares codes
@@ -66,10 +66,9 @@ inline constexpr std::uint32_t kModSuper = 0x40;
                                                        host::Modifiers modifiers) noexcept;
 
 /**
- * @brief Translates one wl_pointer button word. The three known buttons take
- * the evdev translator's own numbering (1 left, 2 right, 3 middle --
- * the kernel code's order, so the same physical button carries the same
- * number under both hosts) at the tracked pointer position. Any other
+ * @brief Translates one wl_pointer button word. Left, middle and right take
+ * the same numbers as on the other hosts (1, 2, 3), even though the kernel
+ * puts the right button before the middle one. Any other
  * button translates to nothing, the same honest refusal as an empty
  * table entry.
  *

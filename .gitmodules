@@ -4,3 +4,6 @@
 [submodule "third_party/image/libpng"]
 	path = third_party/image/libpng
 	url = https://github.com/pnggroup/libpng
+[submodule "third_party/base/aex"]
+	path = third_party/base/aex
+	url = https://github.com/Awesome-Embedded-Learning-Studio/aex.git

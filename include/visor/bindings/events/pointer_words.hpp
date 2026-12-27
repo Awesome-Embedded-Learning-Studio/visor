@@ -13,12 +13,19 @@
 
 namespace visor::host {
 
+/** @brief The primary mouse button (normally left), also used for touch. */
+inline constexpr std::uint32_t kPointerPrimary = 1;
+/** @brief The middle mouse button, distinct from turning the wheel. */
+inline constexpr std::uint32_t kPointerMiddle = 2;
+/** @brief The secondary mouse button (normally right) for context actions. */
+inline constexpr std::uint32_t kPointerSecondary = 3;
+
 /** @brief The pointer moved. pos is in canvas coordinates. */
 struct PointerMove {
     base::PointI pos;
 };
 
-/** @brief A pointer button went down at pos. button is host-defined and small. */
+/** @brief A pointer button went down at pos. Hosts share the button numbers above. */
 struct PointerDown {
     std::uint32_t button;
     base::PointI pos;

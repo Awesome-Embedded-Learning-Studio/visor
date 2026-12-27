@@ -1,6 +1,8 @@
 #include "visor/bindings/win32/win32_window_host.hpp"
 
 #include "visor/base/containers/ring_queue.hpp"
+#include "visor/bindings/events/key_words.hpp"
+#include "visor/bindings/events/pointer_words.hpp"
 #include "visor/canvas/pixel_convert.hpp"
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -34,8 +36,10 @@ Modifiers modifiers() noexcept {
             .super = key_held(VK_LWIN) || key_held(VK_RWIN)};
 }
 
-std::uint32_t named_key(WPARAM key) noexcept {
+constexpr std::uint32_t named_key(WPARAM key) noexcept {
     switch (key) {
+        case VK_ESCAPE:
+            return kKeyEscape;
         case VK_BACK:
             return kKeyBackspace;
         case VK_TAB:
@@ -56,6 +60,27 @@ std::uint32_t named_key(WPARAM key) noexcept {
             return 0;
     }
 }
+
+constexpr std::uint32_t button_number(UINT message) noexcept {
+    switch (message) {
+        case WM_LBUTTONDOWN:
+        case WM_LBUTTONUP:
+            return kPointerPrimary;
+        case WM_MBUTTONDOWN:
+        case WM_MBUTTONUP:
+            return kPointerMiddle;
+        case WM_RBUTTONDOWN:
+        case WM_RBUTTONUP:
+            return kPointerSecondary;
+        default:
+            return 0;
+    }
+}
+
+static_assert(named_key(VK_ESCAPE) == kKeyEscape);
+static_assert(button_number(WM_LBUTTONDOWN) == 1 && button_number(WM_LBUTTONUP) == 1);
+static_assert(button_number(WM_MBUTTONDOWN) == 2 && button_number(WM_MBUTTONUP) == 2);
+static_assert(button_number(WM_RBUTTONDOWN) == 3 && button_number(WM_RBUTTONUP) == 3);
 
 int logical_axis(LONG position, int logical_size, LONG client_size) noexcept {
     if (position < 0 || client_size <= 0) {
@@ -157,9 +182,7 @@ struct Win32WindowHost::State {
     }
 
     void pointer_button(UINT message, base::PointI point) noexcept {
-        const std::uint32_t button = message == WM_LBUTTONDOWN || message == WM_LBUTTONUP   ? 1U
-                                     : message == WM_MBUTTONDOWN || message == WM_MBUTTONUP ? 2U
-                                                                                            : 3U;
+        const std::uint32_t button = button_number(message);
         if (message == WM_LBUTTONDOWN || message == WM_MBUTTONDOWN || message == WM_RBUTTONDOWN) {
             // The router handles one active press, even if several buttons are held.
             if (held_button == 0) {

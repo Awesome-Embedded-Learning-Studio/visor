@@ -12,7 +12,6 @@
 #include <cstdint>
 #include <list>
 #include <map>
-#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -21,6 +20,7 @@
 #include "visor/base/geometry/point.hpp"
 #include "visor/base/geometry/rect.hpp"
 #include "visor/base/geometry/size.hpp"
+#include "visor/base/memory/host_ptr.hpp"
 #include "visor/draw/coverage_bitmap.hpp"
 #include "visor/ui/font/font.hpp"
 
@@ -62,20 +62,13 @@ struct FontDatabase::Impl {
         GlyphKey key;
         base::PointI offset;
         base::SizeI size;
-        std::vector<std::uint8_t> coverage;
+        base::HostBuffer<std::uint8_t> coverage;
 
-        [[nodiscard]] std::size_t bytes() const noexcept {
-            return sizeof(CachedGlyph) + coverage.size();
-        }
+        /** @return The glyph's own bytes plus its coverage storage. */
+        [[nodiscard]] std::size_t bytes() const noexcept;
 
-        [[nodiscard]] RasterGlyph raster() const noexcept {
-            const draw::CoverageBitmap mask{
-                .size = size,
-                .pixels = coverage.data(),
-                .stride = size.w,
-            };
-            return {.offset = offset, .mask = mask};
-        }
+        /** @return The cached coverage reborrowed as a raster glyph. */
+        [[nodiscard]] RasterGlyph raster() const noexcept;
     };
 
     /** @brief Initializes FreeType and sets the raster cache budget in bytes. */
@@ -95,7 +88,7 @@ struct FontDatabase::Impl {
     [[nodiscard]] RasterGlyph remember(GlyphKey key, RasterGlyph glyph) noexcept;
 
     FT_Library library = nullptr;
-    std::vector<std::unique_ptr<Face>> faces;
+    std::vector<base::HostPtr<Face>> faces;
     std::string default_family;
     std::vector<std::string> fallback_families;
 
@@ -106,5 +99,33 @@ struct FontDatabase::Impl {
 };
 
 inline constexpr int kUnitsPerPixel = 64;
+
+/**
+ * @brief Converts a 26.6 fixed-point unit count to whole pixels.
+ * @param[in] units The value in 64ths of a pixel.
+ * @return The value rounded to the nearest pixel, halves away from zero.
+ */
+[[nodiscard]] inline int round_pixels(std::int64_t units) noexcept {
+    const auto half = units < 0 ? -(kUnitsPerPixel / 2) : kUnitsPerPixel / 2;
+    return static_cast<int>((units + half) / kUnitsPerPixel);
+}
+
+/**
+ * @brief Converts a 26.6 fixed-point unit count to whole pixels.
+ * @param[in] units The value in 64ths of a pixel.
+ * @return The value floored to the whole pixel below.
+ */
+[[nodiscard]] inline int floor_pixels(std::int64_t units) noexcept {
+    return static_cast<int>(units / kUnitsPerPixel) - (units % kUnitsPerPixel < 0 ? 1 : 0);
+}
+
+/**
+ * @brief Converts a 26.6 fixed-point unit count to whole pixels.
+ * @param[in] units The value in 64ths of a pixel.
+ * @return The value ceiled to the whole pixel above.
+ */
+[[nodiscard]] inline int ceil_pixels(std::int64_t units) noexcept {
+    return static_cast<int>(units / kUnitsPerPixel) + (units % kUnitsPerPixel > 0 ? 1 : 0);
+}
 
 } // namespace visor::ui

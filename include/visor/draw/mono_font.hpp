@@ -14,6 +14,7 @@
 
 #include "visor/base/geometry/point.hpp"
 #include "visor/base/geometry/size.hpp"
+#include "visor/canvas/pixel_traits.hpp"
 #include "visor/draw/mono_bitmap.hpp"
 #include "visor/ui/widgets/base/text/utf8.hpp"
 
@@ -107,7 +108,8 @@ struct MonoFont {
         return MonoBitmap{
             .width = entry.width,
             .height = entry.height,
-            .rows = bits.subspan(entry.byte_offset, entry.height * ((entry.width + 7) / 8)),
+            .rows = bits.subspan(entry.byte_offset,
+                                 entry.height * canvas::Mono1Traits::bytes_per_row(entry.width)),
         };
     }
 };
@@ -122,7 +124,7 @@ struct MonoFont {
  * glyph's advance, '\n' moves to the next line's top (line_height apart,
  * pen back at the line start), characters with no glyph are skipped without
  * ink and without advance, and a scale below one clamps to one, matching
- * Painter::draw_bitmap's clamp.
+ * the mask overload of Painter::draw_pixels.
  */
 class TextLayout {
   public:
@@ -142,7 +144,7 @@ class TextLayout {
      * they measure with exactly the factor the cursor uses.
      * @return The scale when it is at least one, otherwise one.
      */
-    [[nodiscard]] static constexpr int clamped(int scale) noexcept { return scale < 1 ? 1 : scale; }
+    [[nodiscard]] static constexpr int clamped(int scale) noexcept { return std::max(scale, 1); }
 
     /** @brief Binds the font, text and scale the cursor is about to walk. */
     constexpr TextLayout(const MonoFont& font, std::string_view utf8, int scale) noexcept

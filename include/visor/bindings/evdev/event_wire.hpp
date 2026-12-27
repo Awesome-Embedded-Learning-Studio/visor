@@ -50,10 +50,11 @@ inline constexpr std::uint16_t kBtnLeft = 0x110;
 inline constexpr std::uint16_t kBtnRight = 0x111;
 inline constexpr std::uint16_t kBtnMiddle = 0x112;
 
-// The key codes the core names, as evdev numbers. Backspace, Tab, Enter and
-// Space already share the core's values. The arrows do not: evdev's 103 to
+// The key codes the core names, as evdev numbers. Escape, Backspace, Tab, Enter
+// and Space already share the core's values. The arrows do not: evdev's 103 to
 // 108 sit inside printable ASCII, so the translator maps them onto the core's
 // out-of-band values, the same collision B16 settled for every host.
+inline constexpr std::uint16_t kKeyEscape = 1;
 inline constexpr std::uint16_t kKeyBackspace = 14;
 inline constexpr std::uint16_t kKeyTab = 15;
 inline constexpr std::uint16_t kKeyEnter = 28;
@@ -116,8 +117,8 @@ class EvdevState {
  * EV_KEY with value 1 is a press, 0 a release, 2 an auto-repeat that still
  * reads as a press (a control decides whether it is already held). A modifier
  * key updates the state before its own event is emitted, so the word that
- * follows carries the new flags. The mouse buttons map to buttons 1 to 3 at
- * the tracked pointer position; a repeat on a button is dropped. Other keys
+ * follows carries the new flags. Left, middle and right map to buttons 1, 2
+ * and 3 at the tracked position. A repeat on a button is dropped. Other keys
  * pass their evdev code through unchanged, except the arrows, which take the
  * core's out-of-band values. This layer does not produce text: letters and
  * digits stay evdev codes, and a text control sees the space key as 57, not

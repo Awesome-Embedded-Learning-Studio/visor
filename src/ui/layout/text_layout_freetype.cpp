@@ -14,7 +14,7 @@
 #include "visor/base/helpers/rect_helper.hpp"
 #include "visor/canvas/color.hpp"
 #include "visor/ui/font/font.hpp"
-#include "visor/ui/painter.hpp"
+#include "visor/ui/painter/painter.hpp"
 #include "visor/ui/widgets/base/text/utf8.hpp"
 
 namespace visor::ui {
@@ -28,11 +28,6 @@ namespace {
     const auto pixels = std::max(1, size) * scale;
     return static_cast<unsigned>(
         std::round(std::clamp(pixels, 1.0, static_cast<double>(max_pixel_size))));
-}
-
-[[nodiscard]] int round_pixels(std::int64_t units) noexcept {
-    const auto half = units < 0 ? -(kUnitsPerPixel / 2) : kUnitsPerPixel / 2;
-    return static_cast<int>((units + half) / kUnitsPerPixel);
 }
 
 } // namespace
@@ -117,8 +112,7 @@ void TextLayout::layout_outline(const FontDatabase& fonts, const Font& font, std
         runs_.back().glyphs_.push_back(
             {.id = selected->glyph, .position = position, .text_offset = start});
         pen += selected->metrics.advance_26_6;
-        const auto advance = (pen / kUnitsPerPixel) + (pen % kUnitsPerPixel > 0 ? 1 : 0);
-        advance_size_.w = std::max(advance_size_.w, static_cast<int>(advance));
+        advance_size_.w = std::max(advance_size_.w, ceil_pixels(pen));
 
         auto ink = selected->metrics.ink;
         if (!ink.is_empty()) {

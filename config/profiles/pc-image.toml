@@ -3,7 +3,7 @@
 # difference, not the whole build.
 #
 # Turn this on only after the submodules are present:
-#   git submodule update --init --recursive
+#   git submodule update --init
 
 [features]
 image_png = true

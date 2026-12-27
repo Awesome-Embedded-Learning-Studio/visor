@@ -204,6 +204,6 @@ void DirtyRegions::push(base::RectI area) noexcept {
 
 ## 验收
 
-红绿实验做在折叠上，它是不变量的心脏。打开 `src/ui/dirty_regions.cpp`，把 `collapse()` 末尾的 `areas_[0] = box;` 改成 `areas_[0] = areas_[0];`，算出来的包围盒不要了，第一格原地不动。重建并跑测试，会看到两拨红：先是收集器单元判例，`has_region` 与 `touches` 一连串 FAIL，被折叠的记录丢了。接着是条带判例的溢出坍缩场景，跨满三条带的盒子缩成一个角，`flush_count` 对不上 3，像素比对给出第一失配坐标。复原成 `areas_[0] = box;`，全绿。
+红绿实验做在折叠上，它是不变量的心脏。打开 `src/ui/runtime/dirty_regions.cpp`，把 `collapse()` 末尾的 `areas_[0] = box;` 改成 `areas_[0] = areas_[0];`，算出来的包围盒不要了，第一格原地不动。重建并跑测试，会看到两拨红：先是收集器单元判例，`has_region` 与 `touches` 一连串 FAIL，被折叠的记录丢了。接着是条带判例的溢出坍缩场景，跨满三条带的盒子缩成一个角，`flush_count` 对不上 3，像素比对给出第一失配坐标。复原成 `areas_[0] = box;`，全绿。
 
 这条实验值得多看一眼：折叠退化成「丢掉历史」之后，正确性断言和节俭断言一起红。清单坏掉的方式有很多种，但漏画的后果只有一种，判例矩阵把它按在像素上。

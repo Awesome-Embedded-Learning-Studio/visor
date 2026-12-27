@@ -8,9 +8,9 @@
 #include "visor/bindings/events/key_words.hpp"
 #include "visor/bindings/events/modifiers.hpp"
 #include "visor/bindings/events/pointer_words.hpp"
-#include "visor/ui/input_router.hpp"
-#include "visor/ui/painter.hpp"
+#include "visor/ui/painter/painter.hpp"
 #include "visor/ui/primitives/rectangle/rectangle.hpp"
+#include "visor/ui/runtime/input_router.hpp"
 #include "visor/ui/widgets/widget.hpp"
 
 #include <cstdint>

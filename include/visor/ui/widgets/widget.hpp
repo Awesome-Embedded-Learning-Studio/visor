@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <aex/utilities/class_helper.hpp>
 #include <cstddef>
 #include <cstdint>
 
@@ -13,9 +14,9 @@
 #include "visor/base/geometry/rect.hpp"
 #include "visor/bindings/events/modifiers.hpp"
 #include "visor/bindings/events/pointer_words.hpp"
-#include "visor/ui/dirty_regions.hpp"
-#include "visor/ui/painter.hpp"
-#include "visor/ui/theme.hpp"
+#include "visor/ui/painter/painter.hpp"
+#include "visor/ui/runtime/dirty_regions.hpp"
+#include "visor/ui/style/theme.hpp"
 
 namespace visor::ui {
 
@@ -59,8 +60,7 @@ class Widget {
 
     // A widget in a tree is an identity, not a value: copying one would silently
     // share its children pointers between two parents.
-    Widget(const Widget&) = delete;
-    Widget& operator=(const Widget&) = delete;
+    AEX_DISABLE_COPY_MOVE(Widget);
 
     /**
      * @brief The widget's bounding box.
@@ -82,7 +82,7 @@ class Widget {
      * @return The visibility switch's current state.
      */
     [[nodiscard]] bool visible() const noexcept;
-    /** @brief Shows or hides; a change reports the box as owed repaint. */
+    /** @brief Shows or hides the branch. Hiding releases focus and cancels pointer capture. */
     void set_visible(bool on) noexcept;
 
     /**
@@ -206,6 +206,18 @@ class Widget {
      */
     [[nodiscard]] Widget* hit_test(base::PointI at) noexcept;
 
+    /** @return The active modal input subtree, or this widget when no modal is mounted. */
+    [[nodiscard]] Widget& input_domain() noexcept;
+    /** @return A live, visible descendant (or this widget) with the given identity, or null. */
+    [[nodiscard]] Widget* find_visible(std::uint32_t id) noexcept;
+
+    /** @brief Receives non-primary presses separately from ordinary control activation. */
+    virtual void on_aux_pointer_down([[maybe_unused]] const host::PointerDown& event) noexcept {}
+    /** @brief Receives the matching non-primary release under capture. */
+    virtual void on_aux_pointer_up([[maybe_unused]] const host::PointerUp& event) noexcept {}
+    /** @brief Drops an interrupted capture without activating the control or changing the tree. */
+    virtual void on_pointer_cancel() noexcept {}
+
     /**
      * @brief Receives a pointer press at the position it landed (inside this
      * widget's bounds, since hit testing routed it). Every pointer handler
@@ -309,6 +321,10 @@ class Widget {
     bool advance_focus(Widget* scope = nullptr) noexcept;
 
   protected:
+    /** @brief Refreshes derived geometry after bounds change, before the next paint or hit. */
+    virtual void on_bounds_changed() noexcept {}
+    /** @brief Clears keyboard press state when another widget takes focus. */
+    virtual void on_focus_lost() noexcept {}
     /** @brief Paints this widget only; the tree walk around it belongs to draw(). */
     virtual void on_draw(const Painter& painter) const noexcept = 0;
 
@@ -324,10 +340,12 @@ class Widget {
     }
 
   private:
+    friend class InputRouter;
+    friend class PopupLayer;
     static Widget* find_focused_in(Widget& node) noexcept;
     static Widget* find_focusable_after(Widget& node, Widget* current, bool& seen_current) noexcept;
     static bool holds_widget(const Widget& node, const Widget* target) noexcept;
-    static void release_focus_in(Widget& node) noexcept;
+    static void release_input_in(Widget& node) noexcept;
 
     /**
      * Shared body of raise() and lower(): moves this widget to one end of its
@@ -339,6 +357,8 @@ class Widget {
     std::uint32_t id_;
     bool visible_ = true;
     bool focused_ = false;
+    bool modal_ = false;
+    bool captured_ = false;
     // Children are an intrusive doubly linked list. The tree borrows them from
     // whoever constructed them, so there is no storage, no allocation and no
     // cap; both ends are kept because draw() walks forward and hit_test()

@@ -6,10 +6,10 @@
 #include "visor/base/geometry/size.hpp"
 #include "visor/base/identity/id_session.hpp"
 #include "visor/canvas/color.hpp"
-#include "visor/ui/application.hpp"
-#include "visor/ui/dirty_regions.hpp"
-#include "visor/ui/painter.hpp"
-#include "visor/ui/theme.hpp"
+#include "visor/ui/painter/painter.hpp"
+#include "visor/ui/runtime/application.hpp"
+#include "visor/ui/runtime/dirty_regions.hpp"
+#include "visor/ui/style/theme.hpp"
 #include "visor/ui/widgets/widget.hpp"
 
 namespace {
@@ -66,6 +66,7 @@ void Widget::set_bounds(base::RectI bounds) noexcept {
     // whose meaning depends on which side of the assignment they sit.
     const base::RectI old_bounds = bounds_;
     bounds_ = bounds;
+    on_bounds_changed();
     invalidate(old_bounds);
     invalidate(bounds_);
 }
@@ -75,6 +76,9 @@ void Widget::set_visible(bool on) noexcept {
         return; // No flip, no pixel change, no debt.
     }
     visible_ = on;
+    if (!on) {
+        release_input_in(*this);
+    }
     // Hiding owes the old pixels (what is behind shows through), showing owes
     // the new ones; the area is bounds either way.
     invalidate(bounds_);
@@ -129,6 +133,10 @@ bool Widget::add_child(Widget* child) noexcept {
     }
     last_child_ = child;
     ++child_count_;
+    // The modal surface stays above children added while it is open.
+    if (child->prev_sibling_ != nullptr && child->prev_sibling_->modal_) {
+        static_cast<void>(child->prev_sibling_->raise());
+    }
     // The adopted subtree reports into the same sink and paints under the
     // same scheme, whenever either is wired.
     child->set_dirty_sink(dirty_);
@@ -162,7 +170,7 @@ bool Widget::remove_child(Widget* child) noexcept {
     // A detached subtree cannot hold this tree's focus. Releasing the ring
     // before the sink is unwired also catches a holder that drew outside the
     // child's own box.
-    release_focus_in(*child);
+    release_input_in(*child);
     // The subtree must stop reporting into a collector it is no longer part
     // of; adopting it again wires the sink the same way add_child does.
     child->set_dirty_sink(nullptr);
@@ -195,6 +203,9 @@ bool Widget::move_to_edge(bool to_top) noexcept {
         return false;
     }
     Widget* parent = parent_;
+    if ((!to_top && modal_) || (to_top && parent->last_child_->modal_)) {
+        return false;
+    }
     // Already at the asked-for end: nothing moves, so nothing owes repaint.
     if (to_top ? parent->last_child_ == this : parent->first_child_ == this) {
         return false;
@@ -274,6 +285,27 @@ Widget* Widget::hit_test(base::PointI at) noexcept {
     return this;
 }
 
+Widget& Widget::input_domain() noexcept {
+    return last_child_ != nullptr && last_child_->modal_ && last_child_->visible_ ? *last_child_
+                                                                                  : *this;
+}
+
+// NOLINTNEXTLINE(misc-no-recursion) -- walk the same borrowed tree as hit_test().
+Widget* Widget::find_visible(std::uint32_t id) noexcept {
+    if (!visible_) {
+        return nullptr;
+    }
+    if (id == id_) {
+        return this;
+    }
+    for (Widget* child = first_child_; child != nullptr; child = child->next_sibling_) {
+        if (Widget* match = child->find_visible(id)) {
+            return match;
+        }
+    }
+    return nullptr;
+}
+
 bool Widget::focused() const noexcept {
     return focused_;
 }
@@ -283,6 +315,9 @@ void Widget::set_focused(bool on) noexcept {
         return; // The ring is already in the pixels it should be.
     }
     focused_ = on;
+    if (!on) {
+        on_focus_lost();
+    }
     // The ring is framework policy painted at the holder's bounds, so the
     // framework reports that area too: focus moving is a repaint debt twice.
     invalidate(bounds_);
@@ -294,6 +329,9 @@ Widget* Widget::focused_widget() noexcept {
 
 // NOLINTNEXTLINE(misc-no-recursion) -- same shape and same reason as draw().
 Widget* Widget::find_focused_in(Widget& node) noexcept {
+    if (!node.visible_) {
+        return nullptr;
+    }
     if (node.focused_) {
         return &node;
     }
@@ -341,12 +379,16 @@ bool Widget::holds_widget(const Widget& node, const Widget* target) noexcept {
 }
 
 // NOLINTNEXTLINE(misc-no-recursion) -- same shape and same reason as draw().
-void Widget::release_focus_in(Widget& node) noexcept {
+void Widget::release_input_in(Widget& node) noexcept {
+    if (node.captured_) {
+        node.captured_ = false;
+        node.on_pointer_cancel();
+    }
     if (node.focused_) {
         node.set_focused(false);
     }
     for (Widget* child = node.first_child_; child != nullptr; child = child->next_sibling_) {
-        release_focus_in(*child);
+        release_input_in(*child);
     }
 }
 

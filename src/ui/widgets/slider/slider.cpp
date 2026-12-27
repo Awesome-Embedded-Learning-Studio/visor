@@ -10,8 +10,8 @@
 #include "visor/bindings/events/key_words.hpp"
 #include "visor/bindings/events/modifiers.hpp"
 #include "visor/canvas/color.hpp"
-#include "visor/ui/painter.hpp"
-#include "visor/ui/theme.hpp"
+#include "visor/ui/painter/painter.hpp"
+#include "visor/ui/style/theme.hpp"
 #include "visor/ui/widgets/widget.hpp"
 
 namespace visor::ui {
@@ -48,9 +48,8 @@ void Slider::set_on_value(ValueHandler handler, void* context) noexcept {
 }
 
 int Slider::value_at(int x) const noexcept {
-    int raw = x - bounds().pos.x;
-    raw = std::min(raw, max());
-    return std::max(raw, 0);
+    // One named clamp over the raw offset; max() re-reads the current bounds.
+    return std::clamp(x - bounds().pos.x, 0, max());
 }
 
 void Slider::on_pointer_down(base::PointI at, [[maybe_unused]] host::Modifiers modifiers) noexcept {
@@ -88,12 +87,8 @@ void Slider::on_draw(const Painter& painter) const noexcept {
         .pos = {bounds().pos.x + offset, bounds().pos.y + ((bounds().size.h - height) / 2)},
         .size = {.w = width, .h = height},
     };
-    painter.fill_rounded(
-        handle, edge,
-        CornerRadius{.top_left = 2, .top_right = 2, .bottom_right = 2, .bottom_left = 2});
-    painter.fill_rounded(
-        base::inset(handle, 1), ground,
-        CornerRadius{.top_left = 1, .top_right = 1, .bottom_right = 1, .bottom_left = 1});
+    painter.fill_rounded(handle, edge, uniform_corners(2));
+    painter.fill_rounded(base::inset(handle, 1), ground, uniform_corners(1));
 }
 
 void Slider::on_key_down(std::uint32_t code, [[maybe_unused]] host::Modifiers modifiers) noexcept {

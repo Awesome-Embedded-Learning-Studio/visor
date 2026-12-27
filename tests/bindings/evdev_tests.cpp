@@ -231,8 +231,9 @@ void run_evdev_tests() {
             std::uint16_t wire;
             std::uint32_t core;
         };
-        const std::array<NamedKey, 8> named{
+        const std::array<NamedKey, 9> named{
             {
+                {.wire = 1, .core = visor::host::kKeyEscape},
                 {.wire = kKeyBackspace, .core = visor::host::kKeyBackspace},
                 {.wire = kKeyTab, .core = visor::host::kKeyTab},
                 {.wire = kKeyEnter, .core = visor::host::kKeyEnter},
@@ -250,6 +251,12 @@ void run_evdev_tests() {
             VISOR_CHECK(word != nullptr);
             if (word != nullptr) {
                 VISOR_CHECK_EQ(word->code, entry.core);
+            }
+            const auto release = step(state, key(entry.wire, 0));
+            const auto* up = as_key_up(release);
+            VISOR_CHECK(up != nullptr);
+            if (up != nullptr) {
+                VISOR_CHECK_EQ(up->code, entry.core);
             }
         }
     }
@@ -318,35 +325,33 @@ void run_evdev_tests() {
         static_cast<void>(step(state, rel(kRelY, 4)));
         static_cast<void>(step(state, key(kKeyLeftShift, 1)));
 
-        const auto left_down = step(state, key(kBtnLeft, 1));
-        const auto* left_word = as_pointer_down(left_down);
-        VISOR_CHECK(left_word != nullptr);
-        if (left_word != nullptr) {
-            VISOR_CHECK_EQ(left_word->button, 1U);
-            VISOR_CHECK_EQ(left_word->pos, (PointI{5, 4}));
-            VISOR_CHECK(left_word->modifiers.shift);
-        }
-
-        const auto left_up = step(state, key(kBtnLeft, 0));
-        const auto* left_up_word = as_pointer_up(left_up);
-        VISOR_CHECK(left_up_word != nullptr);
-        if (left_up_word != nullptr) {
-            VISOR_CHECK_EQ(left_up_word->button, 1U);
-            VISOR_CHECK_EQ(left_up_word->pos, (PointI{5, 4}));
-        }
-
-        const auto right_down = step(state, key(kBtnRight, 1));
-        const auto* right_word = as_pointer_down(right_down);
-        VISOR_CHECK(right_word != nullptr);
-        if (right_word != nullptr) {
-            VISOR_CHECK_EQ(right_word->button, 2U);
-        }
-
-        const auto middle_down = step(state, key(kBtnMiddle, 1));
-        const auto* middle_word = as_pointer_down(middle_down);
-        VISOR_CHECK(middle_word != nullptr);
-        if (middle_word != nullptr) {
-            VISOR_CHECK_EQ(middle_word->button, 3U);
+        struct Button {
+            std::uint16_t wire;
+            std::uint32_t core;
+        };
+        const std::array<Button, 3> buttons{
+            {
+                {.wire = kBtnLeft, .core = 1},
+                {.wire = kBtnRight, .core = 3},
+                {.wire = kBtnMiddle, .core = 2},
+            },
+        };
+        for (const auto& button : buttons) {
+            const auto press = step(state, key(button.wire, 1));
+            const auto* down = as_pointer_down(press);
+            VISOR_CHECK(down != nullptr);
+            if (down != nullptr) {
+                VISOR_CHECK_EQ(down->button, button.core);
+                VISOR_CHECK_EQ(down->pos, (PointI{5, 4}));
+                VISOR_CHECK(down->modifiers.shift);
+            }
+            const auto release = step(state, key(button.wire, 0));
+            const auto* up = as_pointer_up(release);
+            VISOR_CHECK(up != nullptr);
+            if (up != nullptr) {
+                VISOR_CHECK_EQ(up->button, button.core);
+                VISOR_CHECK_EQ(up->pos, (PointI{5, 4}));
+            }
         }
 
         const auto left_repeat = step(state, key(kBtnLeft, 2));

@@ -1,5 +1,7 @@
 #include "visor/bindings/x11/x11_window_host.hpp"
 
+#include "../host_clock.hpp"
+#include "../region_copy.hpp"
 #include "visor/base/bit_ops/bitmask.hpp"
 #include "visor/base/geometry/rect.hpp"
 #include "visor/base/geometry/size.hpp"
@@ -12,10 +14,10 @@
 #include "visor/canvas/pixel_traits.hpp"
 
 #include <X11/X.h>
+#include <X11/XKBlib.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 
-#include <algorithm>
 #include <array>
 #include <bit>
 #include <chrono>
@@ -114,6 +116,9 @@ std::optional<X11WindowHost> X11WindowHost::open(const char* display_name, int w
     hints.min_height = height * scale;
     hints.max_height = height * scale;
     XSetNormalHints(display, window, &hints);
+    // Ask for repeated presses without synthetic releases. Otherwise a held
+    // Enter can look like several submissions. This option is per connection.
+    XkbSetDetectableAutoRepeat(display, True, nullptr);
     XSelectInput(display, window, kEventMask);
     Atom const wm_protocols = XInternAtom(display, "WM_PROTOCOLS", False);
     Atom wm_delete = XInternAtom(display, "WM_DELETE_WINDOW", False);
@@ -328,11 +333,7 @@ void X11WindowHost::handle_flush(const FlushRegion& region) noexcept {
         ++rejected_count_; // no touching Xlib on a link that is gone
         return;
     }
-    const bool inside = region.format == format_ && region.pixels != nullptr &&
-                        !region.rect.is_empty() && region.rect.pos.x >= 0 &&
-                        region.rect.pos.y >= 0 &&
-                        region.rect.pos.x + region.rect.size.w <= width_ &&
-                        region.rect.pos.y + region.rect.size.h <= height_;
+    const bool inside = detail::flush_region_acceptable(region, format_, width_, height_);
     if (!inside) {
         ++rejected_count_;
         return;
@@ -358,48 +359,10 @@ void X11WindowHost::drain_submissions() noexcept {
 void X11WindowHost::paint_shadow(const FlushRegion& region) noexcept {
     const std::size_t dst_stride = row_bytes(format_, static_cast<std::size_t>(width_));
     if (format_ != PixelFormat::Mono1) {
-        // A color region is whole bytes per pixel, so the shadow takes a row copy.
-        const std::size_t pixel_bytes = format_ == PixelFormat::RGB565 ? 2U : 4U;
-        const std::size_t row_width = static_cast<std::size_t>(region.rect.size.w) * pixel_bytes;
-        const std::size_t dst_column = static_cast<std::size_t>(region.rect.pos.x) * pixel_bytes;
-        for (int row = 0; row < region.rect.size.h; ++row) {
-            const std::uint8_t* src_row =
-                region.pixels + (static_cast<std::size_t>(row) * region.stride_bytes);
-            std::uint8_t* dst_row =
-                shadow_.data() +
-                ((static_cast<std::size_t>(region.rect.pos.y) + static_cast<std::size_t>(row)) *
-                 dst_stride) +
-                dst_column;
-            std::copy(src_row, src_row + row_width, dst_row);
-        }
+        detail::copy_color_rows(shadow_.data(), dst_stride, region);
         return;
     }
-    // Pixel-by-pixel, MSB-first, the canvas's own packing. The per-byte fast
-    // path lives in the offscreen host; a second shopper is when it moves out.
-    // pixels already points at the region's leading byte (the FlushRegion
-    // contract), so the row walk starts there; the column index subtracts the
-    // region's own leading byte to name the source byte for a global x. The
-    // walk used to hop past the leading byte a second time, which every
-    // judgment survived only because their regions began inside byte zero.
-    const std::size_t first_src_byte = static_cast<std::size_t>(region.rect.pos.x) / 8;
-    for (int row = 0; row < region.rect.size.h; ++row) {
-        const std::uint8_t* src =
-            region.pixels + (static_cast<std::size_t>(row) * region.stride_bytes);
-        std::uint8_t* dst =
-            shadow_.data() + (static_cast<std::size_t>(region.rect.pos.y + row) * dst_stride);
-        for (int col = 0; col < region.rect.size.w; ++col) {
-            const std::size_t x =
-                static_cast<std::size_t>(region.rect.pos.x) + static_cast<std::size_t>(col);
-            const unsigned mask =
-                base::bit::mask_bit<std::uint8_t>(canvas::pixel_bit_position(x)).raw;
-            std::uint8_t& byte = dst[x / 8];
-            if ((src[(x / 8) - first_src_byte] & mask) != 0) {
-                byte = static_cast<std::uint8_t>(byte | mask);
-            } else {
-                byte = static_cast<std::uint8_t>(byte & ~mask);
-            }
-        }
-    }
+    detail::copy_mono_pixels(shadow_.data(), dst_stride, region);
 }
 
 void X11WindowHost::put_region(base::RectI area) noexcept {
@@ -461,9 +424,10 @@ std::uint32_t X11WindowHost::canvas_pixel_word(const std::uint8_t* row,
                                                std::size_t x) const noexcept {
     switch (format_) {
         case PixelFormat::Mono1: {
-            const unsigned mask =
-                base::bit::mask_bit<std::uint8_t>(canvas::pixel_bit_position(x)).raw;
-            return (row[x / 8] & mask) != 0 ? lit_word_ : 0U;
+            const base::bit::BitMask<std::uint8_t> word{row[x / 8]};
+            return word.has(base::bit::mask_bit<std::uint8_t>(canvas::pixel_bit_position(x)))
+                       ? lit_word_
+                       : 0U;
         }
         case PixelFormat::RGB565:
             return to_visual(canvas::rgb565_to_xrgb8888(canvas::Rgb565Traits::load(row, x)),
@@ -577,9 +541,7 @@ std::uint64_t X11WindowHost::clock_thunk(void* /*context*/) noexcept {
     // Milliseconds on a steady clock since the first call: the epoch is the
     // host's own business, durations read by unsigned subtraction.
     static const std::chrono::steady_clock::time_point epoch = std::chrono::steady_clock::now();
-    const auto now = std::chrono::steady_clock::now();
-    return static_cast<std::uint64_t>(
-        std::chrono::duration_cast<std::chrono::milliseconds>(now - epoch).count());
+    return detail::steady_millis_since(epoch);
 }
 
 } // namespace visor::host::x11

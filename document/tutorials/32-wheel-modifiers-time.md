@@ -244,6 +244,6 @@ VISOR_CHECK_JOBS=4 scripts/checks/acceptance.sh
 
 两根红绿探针，你可以自己动手做。
 
-第一根，你把滚轮分支改回按归属分发。打开 `src/ui/input_router.cpp`，把 `deliver` 里滚轮那一段的接收者改成 `press_owner != nullptr ? press_owner : root.hit_test(word.pos)`，也就是按住时把词给归属，重新构建。`visor.tests` 会红在「按在目标上、再在 (2,2) 滚一格」那一段，因为根控件收不到词。改回来再跑，退出码回到 0。
+第一根，你把滚轮分支改回按归属分发。打开 `src/ui/runtime/input_router.cpp`，把 `deliver` 里滚轮那一段的接收者改成 `press_owner != nullptr ? press_owner : root.hit_test(word.pos)`，也就是按住时把词给归属，重新构建。`visor.tests` 会红在「按在目标上、再在 (2,2) 滚一格」那一段，因为根控件收不到词。改回来再跑，退出码回到 0。
 
 第二根，你把修饰键丢掉。打开 `src/bindings/x11/event_wire.cpp`，把 `modifiers_from_state` 里 `.ctrl = (state & ControlMask) != 0` 改成 `.ctrl = false`，重新构建。X11 判例里带 ControlMask 的检查会红。复原再跑，所有判例回到通过。

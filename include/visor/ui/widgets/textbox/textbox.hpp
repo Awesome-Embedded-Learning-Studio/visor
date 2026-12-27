@@ -6,8 +6,10 @@
 
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string_view>
 
 #include "visor/base/geometry/point.hpp"
@@ -18,10 +20,8 @@
 namespace visor::ui {
 
 /**
- * The single-line editor's storage: a fixed byte buffer, no heap, no
- * std::string. Capacity is a compile-time fact like the tree's child bound;
- * typing past it is dropped, not truncated silently -- the drop is the
- * documented behavior, one constant governs every instance.
+ * The single-line editor's capacity in bytes. Neither ordinary editing nor
+ * rollback in path mode requires dynamic storage.
  */
 inline constexpr std::size_t kTextBoxCapacity = 64;
 
@@ -32,9 +32,8 @@ inline constexpr std::size_t kTextBoxCapacity = 64;
  * produces text maps printable keys to their code points, so printable ASCII
  * (0x20 through 0x7E) lands as characters. The editing semantics ride the
  * core's named codes: Backspace deletes before the caret, Left and Right
- * move it (Up and Down are a single line's non-events, ignored), Enter fires
- * the submit handler without inserting anything. Every other code is
- * ignored, the same honest refusal the other controls take.
+ * move it and Enter submits once per press. In path mode Escape restores
+ * the most recent set_text or submission, without submitting again.
  *
  * The buffer is ASCII-bytes for now: one char, one byte, one glyph advance.
  * Wide input (CJK through a text-input convention) is a later layer on the
@@ -43,7 +42,7 @@ inline constexpr std::size_t kTextBoxCapacity = 64;
  * Drawing is a window over the text: the box shows a run of the buffer with
  * the caret always inside its own width, the run sliding forward when the
  * caret would pass the right edge and back when deletion pulls it left of
- * the window. The caret is a one-pixel ink column after the visible prefix,
+ * the window. The caret is a scaled ink column after the visible prefix,
  * painted only while the box holds the focus -- an unfocused editor states
  * its text and takes no input.
  *
@@ -58,18 +57,41 @@ class TextBox : public Widget {
      */
     using TextHandler = void (*)(TextBox& self, void* context);
 
+    /** @brief Caller-owned checkpoint for one path editor. */
+    using PathBuffer = std::array<char, kTextBoxCapacity>;
+
     /** @brief Bounds the editor and keeps the font and role it draws with. */
     TextBox(base::RectI bounds, const draw::MonoFont& font,
+            canvas::ColorRole role = canvas::ColorRole::Foreground) noexcept;
+
+    /**
+     * @brief Enables path editing with an initially empty rollback checkpoint.
+     * The editor borrows the buffer exclusively for its lifetime. Text changes
+     * caused by Escape use the same on_change notification as normal edits.
+     */
+    TextBox(base::RectI bounds, const draw::MonoFont& font, PathBuffer& checkpoint,
             canvas::ColorRole role = canvas::ColorRole::Foreground) noexcept;
 
     /** The text so far, as a view over the fixed buffer. */
     [[nodiscard]] std::string_view text() const noexcept;
 
     /**
-     * @brief Replaces the text (truncating at capacity), caret to the end, window
-     * pulled to fit the tail. A changed text reports and fires on_change.
+     * @brief Replaces the text and establishes the checkpoint in path mode.
+     * A change moves the caret to the end and fires on_change. Even unchanged
+     * text can become the new checkpoint without firing a notification.
+     * @return True if the full value fits. Ordinary editors keep the prefix on
+     * overflow. Path editors reject the whole replacement and keep both values.
      */
-    void set_text(std::string_view text) noexcept;
+    bool set_text(std::string_view text) noexcept;
+
+    /**
+     * @return True after typing past the path buffer. Enter cannot submit the
+     * incomplete path until a deletion, Escape or a successful set_text.
+     */
+    [[nodiscard]] bool overflowed() const noexcept { return overflowed_; }
+
+    /** @brief Scales the bitmap text, padding and caret by an integer from 1 to 255. */
+    void set_scale(int scale) noexcept;
 
     /** @brief Wires the per-edit feedback and its context word. */
     void set_on_change(TextHandler handler, void* context = nullptr) noexcept;
@@ -84,8 +106,14 @@ class TextBox : public Widget {
      * the caret, Enter submits.
      */
     void on_key_down(std::uint32_t code, host::Modifiers modifiers) noexcept override;
+    /** @brief Rearms submission on release of Enter, not on other key releases. */
+    void on_key_up(std::uint32_t code, host::Modifiers modifiers) noexcept override;
 
   protected:
+    /** @brief A release sent to the next focus holder cannot leave Enter latched. */
+    void on_focus_lost() noexcept override { enter_held_ = false; }
+    /** @brief Recomputes the visible prefix after the editor changes width. */
+    void on_bounds_changed() noexcept override { fit_window(); }
     /** @brief Paints the text window and, while focused, the caret column. */
     void on_draw(const Painter& painter) const noexcept override;
 
@@ -101,16 +129,23 @@ class TextBox : public Widget {
     void fit_window() noexcept;
     /** Fires the change handler. */
     void changed() noexcept;
+    /** Saves the current value before a notification can replace it. */
+    void save_checkpoint() noexcept;
 
-    // The fixed buffer IS the design: no heap, no indirection, one constant
-    // governing every editor.
-    // NOLINTNEXTLINE(modernize-avoid-c-arrays)
-    char chars_[kTextBoxCapacity]{};
-    std::size_t length_ = 0;
-    std::size_t caret_ = 0;         // insertion index, 0 through length_
-    std::size_t first_visible_ = 0; // window start, caret_ >= first_visible_
-    const draw::MonoFont* font_;
+    // Every index includes the one-past position. Keeping them byte-sized pays
+    // for the optional pointer without adding a second buffer to ordinary boxes.
+    static_assert(kTextBoxCapacity <= std::numeric_limits<std::uint8_t>::max());
+    std::array<char, kTextBoxCapacity> chars_{};
+    std::uint8_t length_ = 0;
+    std::uint8_t caret_ = 0;
+    std::uint8_t first_visible_ = 0;
+    std::uint8_t checkpoint_length_ = 0;
+    std::uint8_t scale_ = 1;
+    bool enter_held_ = false;
+    bool overflowed_ = false;
     canvas::ColorRole role_;
+    const draw::MonoFont* font_;
+    PathBuffer* checkpoint_ = nullptr;
     TextHandler on_change_ = nullptr;
     void* change_context_ = nullptr;
     TextHandler on_submit_ = nullptr;

@@ -10,12 +10,86 @@
 #include "visor/canvas/color.hpp"
 #include "visor/canvas/pixel_convert.hpp"
 #include "visor/canvas/pixel_traits.hpp"
+#include "visor/ui/font/default_bitmap_font.hpp"
+#include "visor/ui/runtime/input_router.hpp"
+#include "visor/ui/widgets/button/button.hpp"
+#include "visor/ui/widgets/textbox/textbox.hpp"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <variant>
 #include <vector>
+
+namespace {
+
+void check_space_events() {
+    using visor::host::cinux::translate_event;
+    using visor::host::cinux::WireEvent;
+    using visor::host::cinux::WireState;
+    using visor::host::cinux::WireType;
+    using visor::ui::dispatch_event;
+
+    constexpr visor::base::RectI bounds{.pos = {}, .size = {.w = 60, .h = 20}};
+    visor::ui::Button button{bounds};
+    int activations = 0;
+    button.set_on_activate([](visor::ui::Button&, void* context) { ++*static_cast<int*>(context); },
+                           &activations);
+    button.set_focused(true);
+    visor::ui::TextBox editor{bounds, visor::ui::kDefaultBitmapFont};
+    editor.set_focused(true);
+    visor::ui::InputRouter button_input;
+    visor::ui::InputRouter editor_input;
+    WireState state;
+    WireEvent wire{};
+    wire.key = {};
+    // Exercise a PS/2 make/break pair, then a scancode-only adapter that
+    // supplies the same make code on both edges.
+    for (const bool raw : {true, false}) {
+        wire.type = WireType::KeyDown;
+        wire.key.ascii = raw ? ' ' : 0;
+        wire.key.scancode = 0x39;
+        wire.key.pressed = true;
+        const auto down = translate_event(state, wire);
+        wire.type = WireType::KeyUp;
+        wire.key.ascii = 0;
+        wire.key.scancode = raw ? 0xb9 : 0x39;
+        wire.key.pressed = false;
+        const auto up = translate_event(state, wire);
+        VISOR_CHECK(down.has_value());
+        VISOR_CHECK(up.has_value());
+        if (!down || !up) {
+            return;
+        }
+        VISOR_CHECK_EQ(std::get<visor::host::KeyDown>(*down).code, visor::host::kCharSpace);
+        VISOR_CHECK_EQ(std::get<visor::host::KeyUp>(*up).code, visor::host::kCharSpace);
+        const int before = activations;
+        dispatch_event(button, button_input, *down, 0, false);
+        VISOR_CHECK(button.pressed());
+        VISOR_CHECK_EQ(activations, before);
+        dispatch_event(button, button_input, *up, 0, false);
+        VISOR_CHECK(!button.pressed());
+        VISOR_CHECK_EQ(activations, before + 1);
+        dispatch_event(editor, editor_input, *down, 0, false);
+        dispatch_event(editor, editor_input, *up, 0, false);
+    }
+    VISOR_CHECK_EQ(editor.text(), "  ");
+
+    // A real digit nine still uses ASCII 57, not the space code point.
+    wire.type = WireType::KeyDown;
+    wire.key.pressed = true;
+    wire.key.ascii = '9';
+    wire.key.scancode = 0x0a;
+    const auto digit = translate_event(state, wire);
+    VISOR_CHECK(digit.has_value());
+    if (digit) {
+        dispatch_event(editor, editor_input, *digit, 0, false);
+        VISOR_CHECK_EQ(editor.text(), "  9");
+    }
+}
+
+} // namespace
 
 void run_cinux_tests() {
     using visor::base::PointI;
@@ -134,16 +208,126 @@ void run_cinux_tests() {
         VISOR_CHECK_EQ(wide(colors[2]), 0xff4a'61ceU);
     }
 
-    // The scancode table: the named keys arrive by their raw codes, and the
-    // arrows land on the core's out-of-band values, not their HID ids.
+    check_space_events();
+
+    // Only these nine wire bytes are named. Gaps and both ends of the byte
+    // range must not resolve to a neighbouring entry.
     {
-        VISOR_CHECK_EQ(visor::host::cinux::named_key_for(0x0e).value_or(0),
-                       visor::host::kKeyBackspace);
-        VISOR_CHECK_EQ(visor::host::cinux::named_key_for(0x1c).value_or(0), visor::host::kKeyEnter);
-        VISOR_CHECK_EQ(visor::host::cinux::named_key_for(0x52).value_or(0), visor::host::kKeyUp);
-        VISOR_CHECK_EQ(visor::host::cinux::named_key_for(0x50).value_or(0), visor::host::kKeyLeft);
-        const std::uint8_t unknown_scancode = 0x7b;
-        VISOR_CHECK(!visor::host::cinux::named_key_for(unknown_scancode).has_value());
+        std::array<std::optional<std::uint32_t>, 256> expected{};
+        expected[0x01] = visor::host::kKeyEscape;
+        expected[0x0e] = visor::host::kKeyBackspace;
+        expected[0x0f] = visor::host::kKeyTab;
+        expected[0x1c] = visor::host::kKeyEnter;
+        expected[0x39] = visor::host::kKeySpace;
+        expected[0x4f] = visor::host::kKeyRight;
+        expected[0x50] = visor::host::kKeyLeft;
+        expected[0x51] = visor::host::kKeyDown;
+        expected[0x52] = visor::host::kKeyUp;
+        for (std::size_t raw = 0; raw < expected.size(); ++raw) {
+            VISOR_CHECK_EQ(visor::host::cinux::named_key_for(static_cast<std::uint8_t>(raw)),
+                           expected[raw]);
+        }
+    }
+
+    // One packet reports the final snapshot on every edge, even on a move
+    // sent before the edges. The last release has no button bits left.
+    {
+        using visor::host::cinux::translate_event;
+        using visor::host::cinux::WireEvent;
+        using visor::host::cinux::WireState;
+        using visor::host::cinux::WireType;
+        WireState state;
+        WireState other;
+        WireEvent wire{};
+        wire.type = WireType::Move;
+        wire.mouse = {};
+        wire.mouse.x = 7;
+        wire.mouse.y = 9;
+        wire.mouse.buttons = 2;
+        VISOR_CHECK(translate_event(state, wire).has_value());
+        const auto edge = [&](WireType type, std::uint8_t buttons, std::uint32_t expected) {
+            wire.type = type;
+            wire.mouse.buttons = buttons;
+            const auto word = translate_event(state, wire);
+            VISOR_CHECK(word.has_value());
+            if (!word) {
+                return;
+            }
+            if (type == WireType::MouseDown) {
+                VISOR_CHECK_EQ(std::get<visor::host::PointerDown>(*word).button, expected);
+                VISOR_CHECK_EQ(std::get<visor::host::PointerDown>(*word).pos, (PointI{7, 9}));
+            } else {
+                VISOR_CHECK_EQ(std::get<visor::host::PointerUp>(*word).button, expected);
+                VISOR_CHECK_EQ(std::get<visor::host::PointerUp>(*word).pos, (PointI{7, 9}));
+            }
+        };
+        edge(WireType::MouseDown, 2, visor::host::kPointerSecondary);
+        VISOR_CHECK(!translate_event(state, wire)); // duplicate down
+        edge(WireType::MouseDown, 7, visor::host::kPointerPrimary);
+        edge(WireType::MouseDown, 7, visor::host::kPointerMiddle);
+        edge(WireType::MouseUp, 2, visor::host::kPointerPrimary);
+        edge(WireType::MouseUp, 2, visor::host::kPointerMiddle);
+        wire.mouse.buttons = 0;
+        VISOR_CHECK(!translate_event(other, wire)); // no press in this stream
+        edge(WireType::MouseUp, 0, visor::host::kPointerSecondary);
+
+        // Legacy single records may give only the boolean or no button at all.
+        wire.mouse.right = true;
+        const auto right = translate_event(wire);
+        VISOR_CHECK(right.has_value());
+        if (right) {
+            VISOR_CHECK_EQ(std::get<visor::host::PointerUp>(*right).button, 3U);
+        }
+        wire.mouse.right = false;
+        const auto primary = translate_event(wire);
+        VISOR_CHECK(primary.has_value());
+        if (primary) {
+            VISOR_CHECK_EQ(std::get<visor::host::PointerUp>(*primary).button, 1U);
+        }
+    }
+
+    // Real Set-1 input carries ASCII on press and a raw break code on release.
+    {
+        struct ControlKey {
+            char ascii;
+            std::uint8_t make;
+            std::uint8_t release;
+            std::uint32_t code;
+        };
+        const std::array<ControlKey, 6> keys{
+            {
+                {.ascii = '\x1b', .make = 0x01, .release = 0x81, .code = visor::host::kKeyEscape},
+                {.ascii = 0, .make = 0x01, .release = 0x01, .code = visor::host::kKeyEscape},
+                {.ascii = '\b', .make = 0x0e, .release = 0x8e, .code = visor::host::kKeyBackspace},
+                {.ascii = '\t', .make = 0x0f, .release = 0x8f, .code = visor::host::kKeyTab},
+                {.ascii = '\n', .make = 0x1c, .release = 0x9c, .code = visor::host::kKeyEnter},
+                {.ascii = '\r', .make = 0x1c, .release = 0x1c, .code = visor::host::kKeyEnter},
+            },
+        };
+        for (const auto& key : keys) {
+            visor::host::cinux::WireEvent wire{};
+            wire.type = visor::host::cinux::WireType::KeyDown;
+            wire.key = {};
+            wire.key.ascii = key.ascii;
+            wire.key.scancode = key.make;
+            wire.key.pressed = true;
+            wire.key.ctrl = true;
+            const auto down = visor::host::cinux::translate_event(wire);
+            VISOR_CHECK(down.has_value());
+            if (down) {
+                VISOR_CHECK_EQ(std::get<visor::host::KeyDown>(*down).code, key.code);
+                VISOR_CHECK(std::get<visor::host::KeyDown>(*down).modifiers.ctrl);
+            }
+            wire.type = visor::host::cinux::WireType::KeyUp;
+            wire.key.ascii = 0;
+            wire.key.scancode = key.release;
+            wire.key.pressed = false;
+            const auto up = visor::host::cinux::translate_event(wire);
+            VISOR_CHECK(up.has_value());
+            if (up) {
+                VISOR_CHECK_EQ(std::get<visor::host::KeyUp>(*up).code, key.code);
+            }
+        }
     }
 
     // The event translation, word by word: mouse words carry absolute
@@ -180,11 +364,11 @@ void run_cinux_tests() {
             VISOR_CHECK(pointer != nullptr);
             VISOR_CHECK_EQ(pointer->pos, (PointI{40, 41}));
         }
-        // A printable key rides its ASCII byte.
+        // The ASCII byte wins even when the scancode names an arrow.
         wire.type = visor::host::cinux::WireType::KeyDown;
         wire.key = {
             .ascii = 'h',
-            .scancode = 0x23,
+            .scancode = 0x52,
             .pressed = true,
             .shift = false,
             .ctrl = false,

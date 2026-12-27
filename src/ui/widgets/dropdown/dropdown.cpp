@@ -13,10 +13,10 @@
 #include "visor/bindings/events/modifiers.hpp"
 #include "visor/canvas/color.hpp"
 #include "visor/draw/mono_font.hpp"
-#include "visor/ui/control_style.hpp"
-#include "visor/ui/painter.hpp"
-#include "visor/ui/popup_layer.hpp"
-#include "visor/ui/text.hpp"
+#include "visor/ui/font/text.hpp"
+#include "visor/ui/painter/painter.hpp"
+#include "visor/ui/style/control_style.hpp"
+#include "visor/ui/widgets/popup_layer/popup_layer.hpp"
 #include "visor/ui/widgets/widget.hpp"
 
 namespace visor::ui {

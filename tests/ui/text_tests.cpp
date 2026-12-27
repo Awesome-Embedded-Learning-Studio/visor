@@ -10,15 +10,15 @@
 #include "visor/canvas/color.hpp"
 #include "visor/canvas/pixel_traits.hpp"
 #include "visor/draw/mono_font.hpp"
-#include "visor/ui/application.hpp"
-#include "visor/ui/canvas_painter.hpp"
 #include "visor/ui/font/default_bitmap_font.hpp"
 #include "visor/ui/font/font.hpp"
-#include "visor/ui/input_router.hpp"
+#include "visor/ui/font/text.hpp"
 #include "visor/ui/layout/text_layout.hpp"
+#include "visor/ui/painter/canvas_painter.hpp"
 #include "visor/ui/primitives/rectangle/rectangle.hpp"
-#include "visor/ui/run_loop.hpp"
-#include "visor/ui/text.hpp"
+#include "visor/ui/runtime/application.hpp"
+#include "visor/ui/runtime/input_router.hpp"
+#include "visor/ui/runtime/run_loop.hpp"
 #include "visor/ui/widgets/label/label.hpp"
 #include "visor/ui/widgets/textbox/textbox.hpp"
 
@@ -347,7 +347,7 @@ void run_text_tests() {
     // SGR palette's red is the caller this lane exists for) lands as the
     // literal XRGB word through every verb that carries it -- fill, plot,
     // both text walks -- and a mono canvas folds the same ink to lit, the
-    // polarity rule draw_image's words already live by.
+    // polarity rule used for source pixels.
     using ColorCanvas = Canvas<SizeI{.w = 16, .h = 8}, visor::canvas::Xrgb8888Traits>;
     ColorCanvas color;
     color.set_clear(false);

@@ -5,11 +5,13 @@
 
 #pragma once
 
-#include <string>
+#include <array>
+#include <optional>
 #include <string_view>
 
 #include "visor/base/geometry/point.hpp"
 #include "visor/base/geometry/size.hpp"
+#include "visor/base/memory/host_ptr.hpp"
 #include "visor/canvas/color.hpp"
 #include "visor/ui/font/font.hpp"
 #include "visor/ui/layout/text_layout.hpp"
@@ -41,8 +43,13 @@ class DatabaseText final : public TextContent {
     [[nodiscard]] base::SizeI size() const noexcept override;
     /** @brief Paints the layout with its measured bounds at the widget's origin. */
     void draw(const Painter& painter, base::PointI origin) const noexcept override;
-    /** @brief Copies the new text and rebuilds its layout. */
-    void set_text(std::string_view text) noexcept override;
+    /**
+     * @brief Copies the new text and rebuilds its layout on success.
+     * @return False if the new bytes did not fit and the host refused more storage.
+     */
+    bool set_text(std::string_view text) noexcept override;
+    /** @return Whether a complete initial string was stored. */
+    [[nodiscard]] bool valid() const noexcept override { return layout_.has_value(); }
     /** @brief Applies a font request and rebuilds the layout.
      * @return Changed after rebuilding the layout.
      */
@@ -63,11 +70,13 @@ class DatabaseText final : public TextContent {
     void relayout() noexcept;
 
     const FontDatabase& fonts_;
-    std::string text_;
+    std::array<char, 24> inline_{};
+    base::HostBuffer<char> extra_;
+    std::string_view text_;
     Font font_;
     canvas::ColorRole role_;
     double device_scale_ = 1.0;
-    TextLayout layout_;
+    std::optional<TextLayout> layout_;
     Label* owner_ = nullptr;
     DatabaseText* prev_ = nullptr;
     DatabaseText* next_ = nullptr;

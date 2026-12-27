@@ -144,7 +144,7 @@ def resolve(repo: Path, profile: str | None, local_file: Path | None) -> dict[st
             if not (repo / rel).is_file():
                 raise ConfigError(
                     f"features.{row['name']} 需要 {rel}，但文件不存在。"
-                    "先运行 git submodule update --init --recursive。")
+                    "先运行 git submodule update --init。")
 
     merged["_layers"] = layers
     merged["_profile"] = profile or "base"

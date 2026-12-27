@@ -8,6 +8,7 @@
 #include "visor/bindings/wayland/event_wire.hpp"
 #include "visor/bindings/wayland/key_repeat.hpp"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <variant>
@@ -179,6 +180,13 @@ void run_wayland_tests() {
         VISOR_CHECK_EQ(std::get<KeyUp>(*a_up).modifiers.ctrl, true);
 
         // The core's named evdev keys share their values already.
+        VISOR_CHECK_EQ(key_code(translate_key(1, true, kPlain)), visor::host::kKeyEscape);
+        const auto escape_up = translate_key(1, false, kFull);
+        VISOR_CHECK(escape_up.has_value());
+        if (escape_up) {
+            VISOR_CHECK_EQ(std::get<KeyUp>(*escape_up).code, visor::host::kKeyEscape);
+            VISOR_CHECK(std::get<KeyUp>(*escape_up).modifiers.alt);
+        }
         VISOR_CHECK_EQ(key_code(translate_key(14, true, kPlain)), visor::host::kKeyBackspace);
         VISOR_CHECK_EQ(key_code(translate_key(15, true, kPlain)), visor::host::kKeyTab);
         VISOR_CHECK_EQ(key_code(translate_key(28, true, kPlain)), visor::host::kKeyEnter);
@@ -194,35 +202,36 @@ void run_wayland_tests() {
         VISOR_CHECK_EQ(key_code(translate_key(42, true, kPlain)), 42U); // left shift
     }
 
-    // The three known buttons take the kernel's own numbering, asserted
-    // against the raw evdev words so a flipped constant cannot pass by
-    // testing itself; side buttons and beyond translate to nothing.
+    // The kernel orders right before middle. Both edges must use the same
+    // core numbers as X11 and Win32. Side buttons still translate to nothing.
     {
         const PointI at{40, 12};
-        const auto left = translate_button(0x110, true, at, kFull); // BTN_LEFT
-        VISOR_CHECK(left.has_value());
-        if (!left.has_value()) {
-            return;
+        struct Button {
+            std::uint32_t wire;
+            std::uint32_t core;
+        };
+        const std::array<Button, 3> buttons{
+            {
+                {.wire = 0x110, .core = 1},
+                {.wire = 0x111, .core = 3},
+                {.wire = 0x112, .core = 2},
+            },
+        };
+        for (const auto& button : buttons) {
+            const auto down = translate_button(button.wire, true, at, kFull);
+            VISOR_CHECK(down.has_value());
+            if (down) {
+                VISOR_CHECK_EQ(std::get<PointerDown>(*down).button, button.core);
+                VISOR_CHECK_EQ(std::get<PointerDown>(*down).pos, at);
+                VISOR_CHECK(std::get<PointerDown>(*down).modifiers.shift);
+            }
+            const auto up = translate_button(button.wire, false, at, kPlain);
+            VISOR_CHECK(up.has_value());
+            if (up) {
+                VISOR_CHECK_EQ(std::get<PointerUp>(*up).button, button.core);
+                VISOR_CHECK_EQ(std::get<PointerUp>(*up).pos, at);
+            }
         }
-        VISOR_CHECK(std::holds_alternative<PointerDown>(*left));
-        VISOR_CHECK_EQ(std::get<PointerDown>(*left).button, 1U);
-        VISOR_CHECK_EQ(std::get<PointerDown>(*left).pos.x, 40);
-        VISOR_CHECK_EQ(std::get<PointerDown>(*left).modifiers.shift, true);
-
-        const auto right = translate_button(0x111, true, at, kPlain); // BTN_RIGHT
-        VISOR_CHECK(right.has_value());
-        if (!right.has_value()) {
-            return;
-        }
-        VISOR_CHECK_EQ(std::get<PointerDown>(*right).button, 2U);
-
-        const auto middle = translate_button(0x112, false, at, kPlain); // BTN_MIDDLE
-        VISOR_CHECK(middle.has_value());
-        if (!middle.has_value()) {
-            return;
-        }
-        VISOR_CHECK(std::holds_alternative<PointerUp>(*middle));
-        VISOR_CHECK_EQ(std::get<PointerUp>(*middle).button, 3U);
 
         VISOR_CHECK(!translate_button(0x113, true, at, kPlain).has_value()); // side button
         VISOR_CHECK(!translate_button(0x114, true, at, kPlain).has_value());

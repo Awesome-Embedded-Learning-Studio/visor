@@ -141,7 +141,7 @@ return submit_region(host, full, canvas.pixels().data(), CanvasT::kStrideBytes,
 
 ## 彩色主题与单色档的取舍
 
-主题那边我们备了一份彩色预设 `kColorTheme`，在 `include/visor/ui/theme.hpp` 里，七个角色都有各自的墨水：
+主题那边我们备了一份彩色预设 `kColorTheme`，在 `include/visor/ui/style/theme.hpp` 里，七个角色都有各自的墨水：
 
 ```cpp
 inline constexpr Theme kColorTheme{

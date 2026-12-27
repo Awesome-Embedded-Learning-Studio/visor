@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 
@@ -30,7 +31,8 @@ enum class WireType : std::uint8_t {
 
 /**
  * @brief The mouse word of the wire: absolute position, relative motion and
- * the button state as the kernel reports it.
+ * the button state after the packet (bits 0, 1 and 2 are left, right and
+ * middle). A release does not identify the button that went up.
  */
 struct WireMouse {
     std::int32_t x;
@@ -69,19 +71,32 @@ struct WireEvent {
 };
 
 /**
- * @brief Translates one wire event into the core's Event, pure logic.
+ * @brief Tracks button edges on one Cinux input stream. Start each stream empty.
+ */
+struct WireState {
+    std::array<bool, 3> held{}; ///< Last reported edges in kernel order: left, right, middle.
+};
+
+/**
+ * @brief Translates one event from a stream, pairing releases with earlier presses.
  *
- * Mouse words become pointer moves and presses at the wire's absolute
- * position, button 1. Key words become presses or releases carrying the
- * wire's shift, ctrl and alt flags as named modifiers; the code is the ASCII
- * byte when the kernel filled one (printable text rides the code-point
- * convention), otherwise a small table maps the scancodes the core names
- * (Backspace, Tab, Enter, Space on their set-1 values, the arrows on the HID
- * usage ids the kernel emits for them). The wire has no wheel word and no
- * mouse modifier flags, so those stay absent until the kernel protocol grows
- * them. A key with neither an ascii nor a
- * known scancode, or a type out of range, translates to nothing -- the
- * adapter drops it, the same honest refusal as an empty table entry.
+ * Each mouse packet may emit a move and several button edges carrying the same
+ * snapshot. Only a matching edge updates the state. Printable ASCII takes
+ * precedence over a scancode. Escape is normalized on both press and release.
+ *
+ * @param[in,out] state Button history for this stream, independent of other streams.
+ * @param[in] wire One record read from the device.
+ * @return The translated event, or nothing for unknown words or unmatched edges.
+ */
+[[nodiscard]] std::optional<host::Event> translate_event(WireState& state,
+                                                         const WireEvent& wire) noexcept;
+
+/**
+ * @brief Translates a standalone record without button history.
+ *
+ * This compatibility form treats the reported button as the changed one,
+ * defaulting to the primary button when none is specified. Use the overload
+ * taking WireState for kernel streams: an all-clear release alone is ambiguous.
  *
  * @return The translated Event, or nothing when the word carries no event
  * the core names.

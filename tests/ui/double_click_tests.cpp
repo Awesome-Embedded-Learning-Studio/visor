@@ -7,9 +7,9 @@
 #include "visor/bindings/events.hpp"
 #include "visor/bindings/events/modifiers.hpp"
 #include "visor/bindings/events/pointer_words.hpp"
-#include "visor/ui/input_router.hpp"
-#include "visor/ui/painter.hpp"
+#include "visor/ui/painter/painter.hpp"
 #include "visor/ui/primitives/rectangle/rectangle.hpp"
+#include "visor/ui/runtime/input_router.hpp"
 #include "visor/ui/widgets/widget.hpp"
 
 #include <cstdint>
@@ -33,6 +33,11 @@ class ClickSpy final : public visor::ui::Widget {
         last_up = at;
     }
 
+    void on_aux_pointer_up(const visor::host::PointerUp& event) noexcept override {
+        ++aux_ups;
+        last_up = event.pos;
+    }
+
     void on_double_click(PointI at, Modifiers modifiers) noexcept override {
         ++doubles;
         last_double = at;
@@ -40,6 +45,7 @@ class ClickSpy final : public visor::ui::Widget {
     }
 
     int ups = 0;
+    int aux_ups = 0;
     int doubles = 0;
     PointI last_up;
     PointI last_double;
@@ -158,7 +164,8 @@ void run_double_click_tests() {
         InputRouter input;
         click(desktop, input, PointI{5, 5}, 100, true, 3);
         click(desktop, input, PointI{5, 5}, 200, true, 3);
-        VISOR_CHECK_EQ(spy.ups, 2);
+        VISOR_CHECK_EQ(spy.ups, 0);
+        VISOR_CHECK_EQ(spy.aux_ups, 2);
         VISOR_CHECK_EQ(spy.doubles, 0);
     }
     {

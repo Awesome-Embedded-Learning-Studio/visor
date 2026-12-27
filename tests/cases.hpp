@@ -13,6 +13,8 @@ void run_bitmap_tests();
 void run_bit_tests();
 /** @brief Runs the canvas tests: pixel writes and reads over the packed row layout. */
 void run_canvas_tests();
+/** @brief Runs nested local clipping and translation tests. */
+void run_clip_tests();
 /** @brief Runs the Cinux binding tests: mono-to-XRGB8888 frame expansion and event decoding. */
 void run_cinux_tests();
 /** @brief Runs the cross-compilation tests: the probe built by each known cross toolchain. */
@@ -21,6 +23,10 @@ void run_cross_tests();
 void run_choice_tests();
 /** @brief Runs the control tests: the label that measures itself from its font. */
 void run_control_tests();
+/** @brief Checks desktop layouts and replay in monochrome and color. */
+void run_desktop_tests();
+/** @brief Checks popup menus, modal focus, and confirmation. */
+void run_dialog_tests();
 /** @brief Runs the diff tests: areas a change owes repaint, judged by pure containment. */
 void run_diff_tests();
 /** @brief Runs the double-click tests: the pairing window, slop and the single-click path. */
@@ -33,12 +39,16 @@ void run_event_tests();
 void run_font_tests();
 /** @brief Runs the gesture tests: capture, move delivery and cancelled clicks. */
 void run_gesture_tests();
+/** @brief Checks desktop binding alignment, ownership transfer and destruction. */
+void run_host_ptr_tests();
 /** @brief Runs the host-contract tests: stride-honoring frame handover and PBM round trips. */
 void run_host_tests();
 /** @brief Runs the id-session tests: ID progression delegated to the caller's policy. */
 void run_id_session_tests();
 /** @brief Runs the layout tests: HBox and VBox geometry, spacing and owed repaints. */
 void run_layout_tests();
+/** @brief Checks path submission, capacity and rollback. */
+void run_path_edit_tests();
 /** @brief Runs the pen tests: single-pixel plots, half-open fills and out-of-bounds silence. */
 void run_pen_tests();
 /** @brief Runs the pixel tests: traits and conversion between canvas words and host pixels. */
@@ -47,10 +57,14 @@ void run_pixel_tests();
 void run_point_tests();
 /** @brief Runs the popup tests: adoption, raise over siblings and the full-screen hit surface. */
 void run_popup_tests();
+/** @brief Runs the image, separator and rectangle tests. */
+void run_primitive_tests();
 /** @brief Runs the rect tests: emptiness, containment and the geometry helpers. */
 void run_rect_tests();
 /** @brief Runs the render tests: strip replay rebuilds every strip a boundary hole crosses. */
 void run_render_tests();
+/** @brief Checks integer geometry and replay against all three raster formats. */
+void run_shape_tests();
 /** @brief Runs the ring-queue tests: FIFO order and behavior at full capacity. */
 void run_ring_queue_tests();
 /** @brief Runs the run-loop tests: event pumping, consumption and the frame after dispatch. */
@@ -69,6 +83,8 @@ void run_ssd1306_tests();
 void run_submit_plan_tests();
 /** @brief Runs the UTF-8 tests: decode_utf8_next over valid and malformed input. */
 void run_utf8_tests();
+/** @brief Checks virtualized lists, trees, and scrolling. */
+void run_view_tests();
 /** @brief Runs the widget tests: tree ownership, z-order, hit testing and owed repaints. */
 void run_widget_tests();
 /** @brief Runs the Wayland host tests against a private headless weston instance. */

@@ -202,7 +202,7 @@ bool Widget::advance_focus(Widget* scope) noexcept {
     [[nodiscard]] Widget* focus_scope() const noexcept { return focus_scope_; }
 ```
 
-你把这个指针当成调用方借给路由的地址。路由不拥有它，也不替调用方清。路由每次分发都把按下的归属与焦点域装进 `Delivery`，交给 `deliver`。`Delivery` 是 `src/ui/input_router.cpp` 里的投递参数包。Tab 走到 `advance_focus` 时，用的就是里面的 `focus_scope`。
+你把这个指针当成调用方借给路由的地址。路由不拥有它，也不替调用方清。路由每次分发都把按下的归属与焦点域装进 `Delivery`，交给 `deliver`。`Delivery` 是 `src/ui/runtime/input_router.cpp` 里的投递参数包。Tab 走到 `advance_focus` 时，用的就是里面的 `focus_scope`。
 
 ```cpp
         std::visit(

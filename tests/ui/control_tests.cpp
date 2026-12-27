@@ -6,12 +6,12 @@
 #include "visor/bindings/events/key_words.hpp"
 #include "visor/canvas/canvas.hpp"
 #include "visor/canvas/color.hpp"
-#include "visor/draw/mono_bitmap.hpp"
 #include "visor/draw/mono_font.hpp"
-#include "visor/ui/canvas_painter.hpp"
-#include "visor/ui/dirty_regions.hpp"
-#include "visor/ui/painter.hpp"
-#include "visor/ui/theme.hpp"
+#include "visor/draw/pixel_source.hpp"
+#include "visor/ui/painter/canvas_painter.hpp"
+#include "visor/ui/painter/painter.hpp"
+#include "visor/ui/runtime/dirty_regions.hpp"
+#include "visor/ui/style/theme.hpp"
 #include "visor/ui/widgets/button/button.hpp"
 #include "visor/ui/widgets/checkbox/checkbox.hpp"
 #include "visor/ui/widgets/knob/knob.hpp"
@@ -48,18 +48,20 @@ class RecordingPainter final : public visor::ui::Painter {
               [[maybe_unused]] visor::canvas::Ink ink) const noexcept override {}
     void plot([[maybe_unused]] visor::base::PointI at,
               [[maybe_unused]] visor::canvas::Ink ink) const noexcept override {}
-    void draw_bitmap(visor::base::PointI at, [[maybe_unused]] const visor::draw::MonoBitmap& source,
+    void draw_pixels(visor::base::PointI at,
+                     [[maybe_unused]] const visor::draw::PixelSource& source,
                      [[maybe_unused]] visor::canvas::ColorRole ink,
                      int scale) const noexcept override {
         bitmaps_.push_back(BitmapDrawn{.at = at, .scale = scale});
     }
-    void draw_bitmap(visor::base::PointI at, [[maybe_unused]] const visor::draw::MonoBitmap& source,
+    void draw_pixels(visor::base::PointI at,
+                     [[maybe_unused]] const visor::draw::PixelSource& source,
                      [[maybe_unused]] visor::canvas::Ink ink, int scale) const noexcept override {
         bitmaps_.push_back(BitmapDrawn{.at = at, .scale = scale});
     }
-    void draw_image(visor::base::PointI at, [[maybe_unused]] const std::uint32_t* words, int width,
-                    int height, [[maybe_unused]] std::size_t stride_words) const noexcept override {
-        images_.push_back(ImageDrawn{.at = at, .w = width, .h = height});
+    void draw_pixels(visor::base::PointI at,
+                     const visor::draw::PixelSource& source) const noexcept override {
+        images_.push_back(ImageDrawn{.at = at, .w = source.size().w, .h = source.size().h});
     }
 
     void

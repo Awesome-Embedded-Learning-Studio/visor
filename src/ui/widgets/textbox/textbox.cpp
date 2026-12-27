@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 #include "visor/base/geometry/point.hpp"
@@ -13,41 +14,64 @@
 #include "visor/bindings/events/modifiers.hpp"
 #include "visor/canvas/color.hpp"
 #include "visor/draw/mono_font.hpp"
-#include "visor/ui/control_style.hpp"
-#include "visor/ui/painter.hpp"
-#include "visor/ui/text.hpp"
+#include "visor/ui/font/text.hpp"
+#include "visor/ui/painter/painter.hpp"
+#include "visor/ui/style/control_style.hpp"
 #include "visor/ui/widgets/widget.hpp"
 
 namespace visor::ui {
 
 TextBox::TextBox(base::RectI bounds, const draw::MonoFont& font, canvas::ColorRole role) noexcept
-    : Widget{bounds}, font_{&font}, role_{role} {}
+    : Widget{bounds}, role_{role}, font_{&font} {}
 
-std::string_view TextBox::text() const noexcept {
-    return {chars_, length_};
+TextBox::TextBox(base::RectI bounds, const draw::MonoFont& font, PathBuffer& checkpoint,
+                 canvas::ColorRole role) noexcept
+    : TextBox{bounds, font, role} {
+    checkpoint_ = &checkpoint;
 }
 
-void TextBox::set_text(std::string_view text) noexcept {
-    const std::size_t take = text.size() < kTextBoxCapacity ? text.size() : kTextBoxCapacity;
-    // Judge before copying: comparing after the copy would compare the text
-    // with itself and never see a change.
-    if (take == length_) {
-        bool same = true;
-        for (std::size_t i = 0; i < take; ++i) {
-            same = same && chars_[i] == text[i];
-        }
-        if (same) {
-            return; // same words, same pixels, no debt
-        }
+std::string_view TextBox::text() const noexcept {
+    return {chars_.data(), length_};
+}
+
+void TextBox::save_checkpoint() noexcept {
+    if (checkpoint_ != nullptr) {
+        std::ranges::copy(text(), checkpoint_->begin());
+        checkpoint_length_ = length_;
+        overflowed_ = false;
     }
-    for (std::size_t i = 0; i < take; ++i) {
-        chars_[i] = text[i];
+}
+
+bool TextBox::set_text(std::string_view text) noexcept {
+    const bool fits = text.size() <= kTextBoxCapacity;
+    if (!fits && checkpoint_ != nullptr) {
+        return false;
     }
-    length_ = take;
+    const auto next = text.substr(0, kTextBoxCapacity);
+    if (next == this->text()) {
+        save_checkpoint();
+        return fits;
+    }
+    // The caller can pass a subview of this editor's own text, so the move
+    // form (overlap-safe, the same vocabulary DatabaseText uses) does the
+    // copy byte by byte.
+    std::char_traits<char>::move(chars_.data(), next.data(), next.size());
+    length_ = static_cast<std::uint8_t>(next.size());
     caret_ = length_;
+    save_checkpoint();
     fit_window();
     invalidate(bounds());
     changed();
+    return fits;
+}
+
+void TextBox::set_scale(int scale) noexcept {
+    const auto next = static_cast<std::uint8_t>(std::clamp(scale, 1, 255));
+    if (next != scale_) {
+        scale_ = next;
+        fit_window();
+        invalidate(bounds());
+    }
 }
 
 void TextBox::set_on_change(TextHandler handler, void* context) noexcept {
@@ -61,11 +85,15 @@ void TextBox::set_on_submit(TextHandler handler, void* context) noexcept {
 }
 
 int TextBox::caret_offset(std::size_t from) const noexcept {
-    return draw::measure_text(*font_, std::string_view{chars_ + from, caret_ - from}, 1).w;
+    const std::string_view prefix{chars_.data() + from, caret_ - from};
+    return draw::measure_text(*font_, prefix, scale_).w;
 }
 
 void TextBox::fit_window() noexcept {
-    const int room = std::max(0, bounds().size.w - (2 * kPadding) - kCaretWidth);
+    const int reserved = ((2 * kPadding) + kCaretWidth) * scale_;
+    const int room = std::max(bounds().size.w, reserved) - reserved;
+    // Escape or replacement can move the caret left of the entire old view.
+    first_visible_ = std::min(first_visible_, caret_);
     while (first_visible_ < caret_ && caret_offset(first_visible_) > room) {
         ++first_visible_;
     }
@@ -84,7 +112,11 @@ void TextBox::changed() noexcept {
 }
 
 void TextBox::on_key_down(std::uint32_t code, [[maybe_unused]] host::Modifiers modifiers) noexcept {
-    if (code >= 0x20 && code <= 0x7e && length_ < kTextBoxCapacity) {
+    if (code >= 0x20 && code <= 0x7e) {
+        if (length_ == kTextBoxCapacity) {
+            overflowed_ = checkpoint_ != nullptr;
+            return;
+        }
         // Insert at the caret: the tail steps right one byte at a time, no
         // memmove, no vocabulary the freestanding world cannot carry.
         for (std::size_t i = length_; i > caret_; --i) {
@@ -104,6 +136,7 @@ void TextBox::on_key_down(std::uint32_t code, [[maybe_unused]] host::Modifiers m
             chars_[i] = chars_[i + 1];
         }
         --length_;
+        overflowed_ = false;
         fit_window();
         invalidate(bounds());
         changed();
@@ -121,7 +154,16 @@ void TextBox::on_key_down(std::uint32_t code, [[maybe_unused]] host::Modifiers m
         invalidate(bounds());
         return;
     }
-    if (code == host::kKeyEnter) {
+    if (code == host::kKeyEscape && checkpoint_ != nullptr) {
+        set_text({checkpoint_->data(), checkpoint_length_});
+        return;
+    }
+    if (code == host::kKeyEnter && !enter_held_) {
+        enter_held_ = true;
+        if (overflowed_) {
+            return;
+        }
+        save_checkpoint();
         if (on_submit_ != nullptr) {
             on_submit_(*this, submit_context_);
         }
@@ -131,29 +173,35 @@ void TextBox::on_key_down(std::uint32_t code, [[maybe_unused]] host::Modifiers m
     // them, and the honest editor ignores what it cannot name.
 }
 
+void TextBox::on_key_up(std::uint32_t code, [[maybe_unused]] host::Modifiers modifiers) noexcept {
+    if (code == host::kKeyEnter) {
+        enter_held_ = false;
+    }
+}
+
 void TextBox::on_draw(const Painter& painter) const noexcept {
-    const auto text = role_;
     const auto ground = canvas::ColorRole::Background;
     const auto corners = effective_theme().corner_radius;
     paint_outline(painter, bounds(), canvas::ColorRole::Border, ground, corners);
-    const auto content = base::inset(bounds(), kPadding);
-    const base::PointI at{
-        content.pos.x,
-        content.pos.y + std::max(0, (content.size.h - static_cast<int>(font_->line_height)) / 2)};
-    const std::string_view visible{chars_ + first_visible_, length_ - first_visible_};
-    draw_text_clipped(painter, content, at, *font_, visible, text, 1);
-    if (focused() && !content.is_empty()) {
-        const int x = content.pos.x + std::min(caret_offset(first_visible_), content.size.w - 1);
+    const auto content = base::inset(bounds(), kPadding * scale_);
+    if (content.is_empty()) {
+        return;
+    }
+    const int height = std::min(content.size.h, static_cast<int>(font_->line_height) * scale_);
+    const base::PointI at{content.pos.x, content.pos.y + ((content.size.h - height) / 2)};
+    const std::string_view visible{chars_.data() + first_visible_,
+                                   static_cast<std::size_t>(length_ - first_visible_)};
+    draw_text_clipped(painter, content, at, *font_, visible, role_, scale_);
+    if (focused()) {
+        const int width = std::min(kCaretWidth * scale_, content.size.w);
+        const int x =
+            content.pos.x + std::min(caret_offset(first_visible_), content.size.w - width);
         painter.fill(
             base::RectI{
                 .pos = {x, at.y},
-                .size =
-                    {
-                        .w = kCaretWidth,
-                        .h = std::min(content.size.h, static_cast<int>(font_->line_height)),
-                    },
+                .size = {.w = width, .h = height},
             },
-            text);
+            role_);
     }
 }
 

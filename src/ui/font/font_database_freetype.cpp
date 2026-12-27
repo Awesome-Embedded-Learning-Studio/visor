@@ -24,6 +24,8 @@
 #include <vector>
 
 #include "font_backend.hpp"
+#include "visor/base/memory/host_ptr.hpp"
+#include "visor/draw/coverage_bitmap.hpp"
 #include "visor/ui/widgets/base/text/utf8.hpp"
 
 namespace visor::ui {
@@ -84,14 +86,6 @@ struct FontStream : FT_StreamRec {
     }
 };
 
-[[nodiscard]] int floor_pixels(FT_Pos value) noexcept {
-    return static_cast<int>(value / kUnitsPerPixel) - (value % kUnitsPerPixel < 0 ? 1 : 0);
-}
-
-[[nodiscard]] int ceil_pixels(FT_Pos value) noexcept {
-    return static_cast<int>(value / kUnitsPerPixel) + (value % kUnitsPerPixel > 0 ? 1 : 0);
-}
-
 [[nodiscard]] int font_weight(FT_Face face) noexcept {
     const auto* os2 = static_cast<const TT_OS2*>(FT_Get_Sfnt_Table(face, ft_sfnt_os2));
     if (os2 != nullptr && os2->usWeightClass >= 1 && os2->usWeightClass <= 1000) {
@@ -104,6 +98,7 @@ struct FontStream : FT_StreamRec {
 } // namespace
 
 struct FontDatabase::Impl::Face {
+    Face() noexcept = default;
     FontStream stream{};
     FT_Face handle = nullptr;
     std::string family;
@@ -148,6 +143,19 @@ FontDatabase::Impl::~Impl() {
     }
 }
 
+std::size_t FontDatabase::Impl::CachedGlyph::bytes() const noexcept {
+    return sizeof(CachedGlyph) + coverage.get_deleter().bytes;
+}
+
+FontDatabase::Impl::RasterGlyph FontDatabase::Impl::CachedGlyph::raster() const noexcept {
+    const draw::CoverageBitmap mask{
+        .size = size,
+        .pixels = coverage.get(),
+        .stride = size.w,
+    };
+    return {.offset = offset, .mask = mask};
+}
+
 FontDatabase::FontDatabase(std::size_t cache_bytes) noexcept
     : impl_{std::make_shared<Impl>(cache_bytes)} {}
 
@@ -163,9 +171,12 @@ FontDatabase::add_file(std::string_view path, std::string_view family,
     if (impl_->library == nullptr) {
         return std::unexpected(FontLoadError::LibraryUnavailable);
     }
-    auto face = std::make_unique<Impl::Face>();
     if (!valid_font_path(path)) {
         return std::unexpected(FontLoadError::FileUnreadable);
+    }
+    auto face = base::try_make_host<Impl::Face>();
+    if (!face) {
+        return std::unexpected(FontLoadError::OutOfMemory);
     }
     const std::u8string utf8{path.begin(), path.end()};
     if (!face->stream.open(std::filesystem::path{utf8})) {
@@ -336,9 +347,15 @@ FontDatabase::Impl::RasterGlyph FontDatabase::Impl::remember(GlyphKey key,
         cache_bytes -= cache.back().bytes();
         cache.pop_back();
     }
-    auto& entry =
-        cache.emplace_front(key, glyph.offset, glyph.mask.size, std::vector<std::uint8_t>(pixels));
-    auto* dest = entry.coverage.data();
+    auto coverage = base::try_host_buffer<std::uint8_t>(pixels);
+    if (!coverage) {
+        // The face's raster stays valid until the next glyph load. Paint
+        // directly on a cache miss rather than dropping the character.
+        return glyph;
+    }
+    const auto& entry =
+        cache.emplace_front(key, glyph.offset, glyph.mask.size, std::move(coverage));
+    auto* dest = entry.coverage.get();
     for (int y = 0; y < glyph.mask.size.h; ++y) {
         dest = std::ranges::copy(glyph.mask.row(y), dest).out;
     }

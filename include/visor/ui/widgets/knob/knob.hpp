@@ -96,6 +96,8 @@ class Knob : public Widget {
     void on_pointer_move(base::PointI at) noexcept override;
     /** @brief Lets go of the grab; the value stays where it last turned. */
     void on_pointer_up([[maybe_unused]] base::PointI at) noexcept override;
+    /** @brief Releases an interrupted pointer grab. */
+    void on_pointer_cancel() noexcept override { dragging_ = false; }
     /** @brief Steps the value by one for the arrow keys. */
     void on_key_down(std::uint32_t code, host::Modifiers modifiers) noexcept override;
 

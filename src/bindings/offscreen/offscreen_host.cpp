@@ -1,5 +1,6 @@
 #include "visor/bindings/offscreen/offscreen_host.hpp"
 
+#include "../region_copy.hpp"
 #include "visor/bindings/display.hpp"
 #include "visor/bindings/events.hpp"
 #include "visor/bindings/host.hpp"
@@ -9,7 +10,6 @@
 #include "visor/base/geometry/size.hpp"
 #include "visor/canvas/pixel_traits.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -55,37 +55,18 @@ void OffscreenHost::handle_flush(const FlushRegion& region) noexcept {
     // full canvas; empty regions, out-of-bounds ones and regions in a format
     // this host does not speak are refused and counted, because each means a
     // sender that got its window or its format wrong.
-    const bool acceptable = region.format == format_ && region.pixels != nullptr &&
-                            !region.rect.is_empty() && region.rect.pos.x >= 0 &&
-                            region.rect.pos.y >= 0 &&
-                            region.rect.pos.x + region.rect.size.w <= width_ &&
-                            region.rect.pos.y + region.rect.size.h <= height_;
+    const bool acceptable = detail::flush_region_acceptable(region, format_, width_, height_);
     if (!acceptable) {
         ++rejected_count_;
         return;
     }
     if (format_ != PixelFormat::Mono1) {
-        // A color region is whole bytes per pixel, so the copy is a row copy.
-        // The source stride comes from the sender (a strip may be narrower
-        // than the screen); the destination stride is this host's row.
         const std::size_t dst_stride = row_bytes(format_, static_cast<std::size_t>(width_));
-        const std::size_t pixel_bytes = format_ == PixelFormat::RGB565 ? 2U : 4U;
-        const std::size_t row_width = static_cast<std::size_t>(region.rect.size.w) * pixel_bytes;
-        const std::size_t dst_column = static_cast<std::size_t>(region.rect.pos.x) * pixel_bytes;
-        for (int row = 0; row < region.rect.size.h; ++row) {
-            const std::uint8_t* src_row =
-                region.pixels + (static_cast<std::size_t>(row) * region.stride_bytes);
-            std::uint8_t* dst_row =
-                frame_.data() +
-                ((static_cast<std::size_t>(region.rect.pos.y) + static_cast<std::size_t>(row)) *
-                 dst_stride) +
-                dst_column;
-            std::copy(src_row, src_row + row_width, dst_row);
-        }
+        detail::copy_color_rows(frame_.data(), dst_stride, region);
         ++flush_count_;
         return;
     }
-    const std::size_t stride = (static_cast<std::size_t>(width_) + 7) / 8;
+    const std::size_t stride = canvas::Mono1Traits::bytes_per_row(static_cast<std::size_t>(width_));
     if (region.rect.pos.x % 8 == 0) {
         // The fast path: a byte-aligned destination column means whole source
         // bytes land on whole destination bytes (both rows are canvas-packed,
@@ -234,7 +215,8 @@ bool write_pbm(std::string_view path, int width, int height, std::span<const std
         return false;
     }
     out << "P4\n" << width << ' ' << height << '\n';
-    const std::size_t row_bytes = (static_cast<std::size_t>(width) + 7) / 8;
+    const std::size_t row_bytes =
+        canvas::Mono1Traits::bytes_per_row(static_cast<std::size_t>(width));
     for (int row = 0; row < height; ++row) {
         const std::size_t offset = static_cast<std::size_t>(row) * stride_bytes;
         out.write(reinterpret_cast<const char*>(rows.data() + offset),

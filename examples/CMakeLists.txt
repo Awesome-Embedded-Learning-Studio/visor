@@ -5,6 +5,24 @@
 # Binaries still land in build/examples, the path every README command uses.
 set(VISOR_EXAMPLE_OUTPUT_DIR "${CMAKE_BINARY_DIR}/examples")
 
+add_executable(primitives_gallery ui/primitives_gallery/primitives_gallery.cpp)
+target_link_libraries(primitives_gallery PRIVATE visor.ui)
+target_compile_definitions(primitives_gallery PRIVATE ${VISOR_STANDARD_CRT_DEFINITIONS})
+add_test(NAME visor.primitives_gallery COMMAND primitives_gallery
+         "${CMAKE_CURRENT_BINARY_DIR}/primitives_gallery.ppm")
+
+add_executable(desktop_controls ui/desktop_controls/desktop_controls.cpp)
+target_link_libraries(desktop_controls PRIVATE visor.ui)
+if("x11" IN_LIST VISOR_HOSTS)
+    target_link_libraries(desktop_controls PRIVATE visor.host.x11 visor.host)
+    target_compile_definitions(desktop_controls PRIVATE VISOR_DESKTOP_X11)
+elseif("win32" IN_LIST VISOR_HOSTS)
+    target_link_libraries(desktop_controls PRIVATE visor.host.win32 visor.host)
+    target_compile_definitions(desktop_controls PRIVATE VISOR_DESKTOP_WIN32
+                                                       ${VISOR_STANDARD_CRT_DEFINITIONS})
+endif()
+add_test(NAME visor.desktop_controls.selftest COMMAND desktop_controls --self-test)
+
 # Widget-carrying demos: what a screen full of controls looks like, and what
 # the interactive lines (animation, a game, the popup layer) do with them.
 if("x11" IN_LIST VISOR_HOSTS)

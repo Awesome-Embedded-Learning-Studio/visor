@@ -1,3 +1,9 @@
+// Every channel operation in this header is unsigned word arithmetic; the shift
+// counts and channel bounds are plain ints, which the signed-bitwise check reads
+// as signed operands. The masks stay explicit here because this is the one place
+// that knows each format's bit layout.
+// NOLINTBEGIN(bugprone-signed-bitwise)
+
 /**
  * @file pixel_traits.hpp
  * @brief The per-format pixel traits a canvas is parameterized on, plus the
@@ -8,17 +14,12 @@
 
 #include "visor/base/bit_ops/bitmask.hpp"
 #include "visor/canvas/color.hpp"
+#include "visor/canvas/pixel_convert.hpp"
 
 #include <cstddef>
 #include <cstdint>
 
 namespace visor::canvas {
-
-// Every channel operation in this header is unsigned word arithmetic; the shift
-// counts and channel bounds are plain ints, which the signed-bitwise check reads
-// as signed operands. The masks stay explicit here because this is the one place
-// that knows each format's bit layout.
-// NOLINTBEGIN(bugprone-signed-bitwise)
 
 /**
  * @brief Pixel x's bit position inside its byte, MSB first: pixel 0 rides the top
@@ -133,10 +134,7 @@ struct Rgb565Traits {
      * @return The 16-bit pixel with each channel narrowed to its top bits.
      */
     [[nodiscard]] static constexpr Pixel from_ink(Ink ink) noexcept {
-        const std::uint32_t red = (ink.argb >> 16) & 0xffU;
-        const std::uint32_t green = (ink.argb >> 8) & 0xffU;
-        const std::uint32_t blue = ink.argb & 0xffU;
-        return static_cast<Pixel>(((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3));
+        return xrgb8888_to_rgb565(ink.argb);
     }
 
     /** @brief Writes one pixel, low byte first. */

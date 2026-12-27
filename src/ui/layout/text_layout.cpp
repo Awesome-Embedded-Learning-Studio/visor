@@ -9,7 +9,7 @@
 #include "visor/canvas/color.hpp"
 #include "visor/draw/mono_font.hpp"
 #include "visor/ui/font/font.hpp"
-#include "visor/ui/text.hpp"
+#include "visor/ui/font/text.hpp"
 
 namespace visor::ui {
 

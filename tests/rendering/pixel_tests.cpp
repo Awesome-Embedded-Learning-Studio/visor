@@ -15,11 +15,11 @@
 #include "visor/canvas/color.hpp"
 #include "visor/canvas/pixel_convert.hpp"
 #include "visor/canvas/pixel_traits.hpp"
-#include "visor/draw/mono_bitmap.hpp"
-#include "visor/ui/canvas_painter.hpp"
+#include "visor/draw/pixel_source.hpp"
+#include "visor/ui/painter/canvas_painter.hpp"
 #include "visor/ui/primitives/rectangle/rectangle.hpp"
-#include "visor/ui/run_loop.hpp"
-#include "visor/ui/theme.hpp"
+#include "visor/ui/runtime/run_loop.hpp"
+#include "visor/ui/style/theme.hpp"
 
 namespace {
 
@@ -258,8 +258,8 @@ void bitmap_tinted_by_role() {
 
     // Two rows, two columns wide: only the top-left pixel is lit (MSB first).
     constexpr std::array<std::uint8_t, 2> rows{0x80, 0x00};
-    const visor::draw::MonoBitmap glyph{.width = 2, .height = 2, .rows = rows};
-    painter.draw_bitmap(PointI{0, 0}, glyph, ColorRole::Accent, 1);
+    const visor::draw::PixelSource glyph{PixelFormat::Mono1, {.w = 2, .h = 2}, rows, 1};
+    painter.draw_pixels(PointI{0, 0}, glyph, ColorRole::Accent, 1);
 
     VISOR_CHECK_EQ(panel.get(PointI{0, 0}), kIrisRgb565);
     VISOR_CHECK_EQ(panel.get(PointI{1, 0}), Rgb565Traits::from_ink(Ink::black()));
@@ -269,7 +269,7 @@ void bitmap_tinted_by_role() {
     Panel scaled;
     const visor::ui::CanvasPainter scaled_painter{scaled, visor::ui::kColorTheme};
     scaled_painter.fill(kPanelBounds, ColorRole::Background);
-    scaled_painter.draw_bitmap(PointI{0, 0}, glyph, ColorRole::Accent, 2);
+    scaled_painter.draw_pixels(PointI{0, 0}, glyph, ColorRole::Accent, 2);
     VISOR_CHECK_EQ(scaled.get(PointI{1, 1}), kIrisRgb565);
     VISOR_CHECK_EQ(scaled.get(PointI{2, 0}), Rgb565Traits::from_ink(Ink::black()));
 }

@@ -35,7 +35,9 @@ struct MonoBitmap {
      * @brief Bytes per row in the canvas packing: (width + 7) / 8.
      * @return The packed row size in bytes, tail byte included.
      */
-    [[nodiscard]] constexpr std::size_t stride() const noexcept { return (width + 7) / 8; }
+    [[nodiscard]] constexpr std::size_t stride() const noexcept {
+        return canvas::Mono1Traits::bytes_per_row(width);
+    }
 
     /**
      * @brief Reads one pixel; out-of-range reads as off. The bit position rides

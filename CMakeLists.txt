@@ -30,17 +30,41 @@ find_program(VISOR_CLANG_FORMAT NAMES clang-format)
 find_program(VISOR_CLANG_TIDY NAMES clang-tidy)
 find_program(VISOR_DOXYGEN NAMES doxygen)
 
+# Use the recorded v0.1.0 tree, not a package version (the tag reports 0.2.0).
+# A parent embedding both projects may have added the targets already.
+if(NOT TARGET aex::core)
+    if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/base/aex/include/aex/memory/allocator.hpp")
+        message(FATAL_ERROR "visor: 缺少 aex，请运行 git submodule update --init -- third_party/base/aex")
+    endif()
+    set(AEX_BUILD_HOST ON)
+    set(AEX_BUILD_TESTS OFF)
+    set(AEX_BUILD_EXAMPLES OFF)
+    set(AEX_INSTALL OFF)
+    add_subdirectory(third_party/base/aex EXCLUDE_FROM_ALL SYSTEM)
+endif()
+if(NOT TARGET aex::host)
+    message(FATAL_ERROR "visor: 需要 aex::host，请为 aex 启用 AEX_BUILD_HOST")
+endif()
+
 # GUI core: platform-independent header-only library. Everything public lives under
 # include/visor and consumers include "visor/...". src/bindings carries one directory
 # per host (B4 principle): the contract pieces sit at the top, each host
 # implementation below its own leaf. The ui layer stays flat in src/ui.
 add_library(visor.core INTERFACE)
+target_link_libraries(visor.core INTERFACE aex::core)
 target_include_directories(visor.core INTERFACE ${PROJECT_SOURCE_DIR}/include
                                                ${CMAKE_BINARY_DIR}/generated)
-add_library(visor.host STATIC src/bindings/host.cpp)
-target_link_libraries(visor.host PUBLIC visor.core)
-add_library(visor.host.offscreen STATIC src/bindings/offscreen/offscreen_host.cpp)
-target_link_libraries(visor.host.offscreen PUBLIC visor.host)
+# Each default binding is a separate archive member. The linker only pulls it
+# in when the application has not provided that binding in its own sources.
+add_library(visor.host STATIC src/bindings/host.cpp src/memory/host_allocator.cpp
+                              src/memory/assertion.cpp)
+set_source_files_properties(src/memory/host_allocator.cpp src/memory/assertion.cpp
+                            PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+target_link_libraries(visor.host PUBLIC visor.core aex::host)
+if("offscreen" IN_LIST VISOR_HOSTS)
+    add_library(visor.host.offscreen STATIC src/bindings/offscreen/offscreen_host.cpp)
+    target_link_libraries(visor.host.offscreen PUBLIC visor.host)
+endif()
 # The fourth slot's POSIX filling: fork, gifts, whitelist, execve. A library
 # of its own because the birth words are OS words -- the offscreen and fake
 # hosts stay OS-free and simply leave the slot unwired, and the adapters
@@ -60,14 +84,18 @@ endif()
 # The Cinux binding's pure half: frame expansion and event translation, free
 # of mmap and ioctl so PC judgments drive them. The adapter that reads
 # /dev/fb0 and /dev/event0 lives in the CinuxOS tree and links this in.
-add_library(visor.host.cinux STATIC src/bindings/cinux/frame_expand.cpp
-                                    src/bindings/cinux/event_wire.cpp)
-target_link_libraries(visor.host.cinux PUBLIC visor.core)
+if("cinux" IN_LIST VISOR_HOSTS)
+    add_library(visor.host.cinux STATIC src/bindings/cinux/frame_expand.cpp
+                                        src/bindings/cinux/event_wire.cpp)
+    target_link_libraries(visor.host.cinux PUBLIC visor.core)
+endif()
 # The evdev binding's pure half: Linux input words to core events, no
 # /dev/input open or ioctl. The adapter that reads the device and clocks
 # the host links this in.
-add_library(visor.host.evdev STATIC src/bindings/evdev/event_wire.cpp)
-target_link_libraries(visor.host.evdev PUBLIC visor.core)
+if("evdev" IN_LIST VISOR_HOSTS)
+    add_library(visor.host.evdev STATIC src/bindings/evdev/event_wire.cpp)
+    target_link_libraries(visor.host.evdev PUBLIC visor.core)
+endif()
 # The X11 binding's pure half: keysym and pointer-word translation, free of
 # XOpenDisplay so PC judgments drive it without a display. The window half --
 # XOpenDisplay, the expose-driven repaint, the Xvfb judgments -- links the
@@ -112,6 +140,7 @@ if("wayland" IN_LIST VISOR_HOSTS)
         VERBATIM)
     set_source_files_properties(${VISOR_WAYLAND_GEN}/xdg-shell-protocol.c PROPERTIES LANGUAGE C)
     add_library(visor.host.wayland STATIC src/bindings/wayland/event_wire.cpp
+                                          src/bindings/wayland/key_repeat.cpp
                                           src/bindings/wayland/wayland_window_host.cpp
                                           ${VISOR_WAYLAND_GEN}/xdg-shell-protocol.c)
     # The scanner's output is a generated guest, not house code: a SYSTEM include
@@ -122,26 +151,36 @@ if("wayland" IN_LIST VISOR_HOSTS)
 endif()
 add_library(
     visor.ui STATIC
-    src/ui/application.cpp
     src/ui/font/font_database.cpp
+    src/ui/font/text.cpp
     src/ui/layout/text_layout.cpp
-    src/ui/widgets/widget.cpp
-    src/ui/widgets/base/text/text_content.cpp
+    src/ui/painter/painter.cpp
+    src/ui/painter/clipped_painter.cpp
+    src/ui/primitives/image/image.cpp
     src/ui/primitives/rectangle/rectangle.cpp
+    src/ui/primitives/separator/separator.cpp
+    src/ui/runtime/application.cpp
+    src/ui/runtime/dirty_regions.cpp
+    src/ui/runtime/input_router.cpp
+    src/ui/shapes/shapes.cpp
+    src/ui/widgets/base/text/text_content.cpp
+    src/ui/widgets/box/box.cpp
     src/ui/widgets/button/button.cpp
     src/ui/widgets/checkbox/checkbox.cpp
-    src/ui/widgets/label/label.cpp
+    src/ui/widgets/confirm_dialog/confirm_dialog.cpp
+    src/ui/widgets/context_menu/context_menu.cpp
+    src/ui/widgets/dropdown/dropdown.cpp
     src/ui/widgets/knob/knob.cpp
-    src/ui/widgets/box/box.cpp
+    src/ui/widgets/label/label.cpp
+    src/ui/widgets/list_view/list_view.cpp
+    src/ui/widgets/popup_layer/popup_layer.cpp
+    src/ui/widgets/radio/radio.cpp
+    src/ui/widgets/scroll_view/scroll_view.cpp
     src/ui/widgets/slider/slider.cpp
     src/ui/widgets/textbox/textbox.cpp
-    src/ui/widgets/radio/radio.cpp
-    src/ui/widgets/dropdown/dropdown.cpp
-    src/ui/dirty_regions.cpp
-    src/ui/input_router.cpp
-    src/ui/popup_layer.cpp
-    src/ui/text.cpp)
-target_link_libraries(visor.ui PUBLIC visor.core)
+    src/ui/widgets/tree_view/tree_view.cpp
+    src/ui/widgets/widget.cpp)
+target_link_libraries(visor.ui PUBLIC visor.host)
 
 if(VISOR_ENABLE_DESKTOP_FONTS)
     find_package(Freetype REQUIRED)
@@ -153,10 +192,7 @@ else()
                                     src/ui/layout/text_layout_stub.cpp)
 endif()
 
-# Vendored codecs, only when the build asks for runtime image decoding. With
-# the switch off nothing under third_party is read, built or scanned, so the
-# default configure stays free of third-party code and a machine without the
-# submodules still builds the whole framework.
+# Only the optional codecs need the zlib and libpng submodules.
 if(VISOR_ENABLE_IMAGE_PNG)
     add_subdirectory(third_party)
 endif()
@@ -187,8 +223,10 @@ if(VISOR_CLANG_TIDY AND UNIX)
     # The png example builds only under the image_png profile: the default
     # configure gives it no compile command and no libpng include path, so
     # tidy would parse it without its flags and report png.h as missing (CI
-    # checks out without the submodules, so the path never exists there).
+    # checks out only aex, so the path never exists there).
     list(FILTER VISOR_TIDY_SOURCES EXCLUDE REGEX "/png_roundtrip\\.cpp$")
+    # The Cortex-M4 fixture is built by the board check with the newlib headers.
+    list(FILTER VISOR_TIDY_SOURCES EXCLUDE REGEX "/tests/mcu/")
     # Tidy each font backend in the profile that provides its compile commands.
     if(VISOR_ENABLE_DESKTOP_FONTS)
         list(FILTER VISOR_TIDY_SOURCES EXCLUDE REGEX "/(font_database|text_layout)_stub\\.cpp$")

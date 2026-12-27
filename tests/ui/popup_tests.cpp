@@ -5,17 +5,19 @@
 #include "visor/base/geometry/rect.hpp"
 #include "visor/base/geometry/size.hpp"
 #include "visor/bindings/events.hpp"
+#include "visor/bindings/events/key_words.hpp"
 #include "visor/bindings/events/modifiers.hpp"
 #include "visor/bindings/events/pointer_words.hpp"
 #include "visor/canvas/color.hpp"
-#include "visor/draw/mono_bitmap.hpp"
-#include "visor/ui/dirty_regions.hpp"
-#include "visor/ui/input_router.hpp"
-#include "visor/ui/painter.hpp"
-#include "visor/ui/popup_layer.hpp"
+#include "visor/draw/pixel_source.hpp"
+#include "visor/ui/painter/painter.hpp"
 #include "visor/ui/primitives/rectangle/rectangle.hpp"
-#include "visor/ui/theme.hpp"
+#include "visor/ui/runtime/dirty_regions.hpp"
+#include "visor/ui/runtime/input_router.hpp"
+#include "visor/ui/style/theme.hpp"
 #include "visor/ui/widgets/button/button.hpp"
+#include "visor/ui/widgets/popup_layer/popup_layer.hpp"
+#include "visor/ui/widgets/scroll_view/scroll_view.hpp"
 #include "visor/ui/widgets/widget.hpp"
 
 #include <array>
@@ -48,17 +50,17 @@ class NullPainter final : public visor::ui::Painter {
               [[maybe_unused]] visor::canvas::Ink ink) const noexcept override {}
     void plot([[maybe_unused]] PointI at,
               [[maybe_unused]] visor::canvas::Ink ink) const noexcept override {}
-    void draw_bitmap([[maybe_unused]] PointI at,
-                     [[maybe_unused]] const visor::draw::MonoBitmap& source,
+    void draw_pixels([[maybe_unused]] PointI at,
+                     [[maybe_unused]] const visor::draw::PixelSource& source,
                      [[maybe_unused]] visor::canvas::ColorRole ink,
                      [[maybe_unused]] int scale) const noexcept override {}
-    void draw_bitmap([[maybe_unused]] PointI at,
-                     [[maybe_unused]] const visor::draw::MonoBitmap& source,
+    void draw_pixels([[maybe_unused]] PointI at,
+                     [[maybe_unused]] const visor::draw::PixelSource& source,
                      [[maybe_unused]] visor::canvas::Ink ink,
                      [[maybe_unused]] int scale) const noexcept override {}
-    void draw_image([[maybe_unused]] PointI at, [[maybe_unused]] const std::uint32_t* words,
-                    [[maybe_unused]] int width, [[maybe_unused]] int height,
-                    [[maybe_unused]] std::size_t stride_words) const noexcept override {}
+    void
+    draw_pixels([[maybe_unused]] PointI at,
+                [[maybe_unused]] const visor::draw::PixelSource& source) const noexcept override {}
     void
     fill_rounded([[maybe_unused]] RectI area, [[maybe_unused]] visor::canvas::ColorRole ink,
                  [[maybe_unused]] const visor::ui::CornerRadius& radius) const noexcept override {}
@@ -135,10 +137,99 @@ void wheel(Widget& root, InputRouter& input, PointI at) noexcept {
         root, input, Event{PointerWheel{.dx = 1, .dy = 0, .pos = at, .modifiers = {}}}, 0, true);
 }
 
+void interrupted_presses() {
+    namespace host = visor::host;
+    using visor::ui::Button;
+    constexpr RectI screen{.size = {.w = 80, .h = 40}};
+    constexpr PointI at{3, 4};
+    visor::ui::Rectangle root{screen};
+    Button original{screen};
+    PopupLayer layer{screen};
+    Button answer{screen};
+    Button extra{screen};
+    InputRouter input;
+    int activations = 0;
+    const auto count = [](Button&, void* context) { ++*static_cast<int*>(context); };
+    original.set_on_activate(count, &activations);
+    answer.set_on_activate(count, &activations);
+    VISOR_CHECK(root.add_child(&original));
+    VISOR_CHECK(root.add_child(&layer));
+    const auto send = [&](const Event& event) {
+        visor::ui::dispatch_event(root, input, event, 0, false);
+    };
+    const PointerDown down{.button = host::kPointerPrimary, .pos = at};
+    const PointerUp up{.button = host::kPointerPrimary, .pos = at};
+    send(down);
+    send(PointerUp{.button = host::kPointerSecondary, .pos = at});
+    VISOR_CHECK_EQ(input.press_owner(), &original);
+    VISOR_CHECK(original.pressed());
+    VISOR_CHECK(layer.open_modal(&answer));
+    VISOR_CHECK(!original.pressed());
+    VISOR_CHECK(root.add_child(&extra));
+    VISOR_CHECK(!extra.raise());
+    VISOR_CHECK(!layer.lower());
+    VISOR_CHECK_EQ(root.hit_test(at), &answer);
+    send(up);
+    VISOR_CHECK_EQ(activations, 0);
+    send(down);
+    VISOR_CHECK(answer.pressed());
+    VISOR_CHECK_EQ(layer.close(), &answer);
+    VISOR_CHECK(original.focused());
+    VISOR_CHECK(!answer.pressed());
+    VISOR_CHECK(layer.open_modal(&answer));
+    send(up); // This is the previous mount's release, even at the very same address.
+    VISOR_CHECK_EQ(activations, 0);
+    answer.set_visible(false);
+    send(host::KeyDown{.code = host::kKeyEnter});
+    VISOR_CHECK(!answer.focused());
+    answer.set_visible(true);
+    send(host::KeyDown{.code = host::kKeyTab});
+    VISOR_CHECK(answer.focused());
+    send(host::KeyDown{.code = host::kKeyEnter});
+    send(host::KeyUp{.code = host::kKeyEnter});
+    VISOR_CHECK_EQ(activations, 0);
+    click(root, input, at);
+    VISOR_CHECK_EQ(activations, 1);
+    original.set_visible(false);
+    VISOR_CHECK_EQ(layer.close(), &answer);
+    VISOR_CHECK_EQ(root.focused_widget(), nullptr);
+    original.set_visible(true);
+    original.set_focused(true);
+    VISOR_CHECK(layer.open_modal(&answer));
+    VISOR_CHECK(root.remove_child(&original));
+    VISOR_CHECK_EQ(layer.close(), &answer);
+    VISOR_CHECK(!original.focused());
+    VISOR_CHECK_EQ(root.focused_widget(), nullptr);
+}
+
+void interrupted_drag() {
+    constexpr RectI screen{.size = {.w = 80, .h = 40}};
+    visor::ui::Rectangle root{screen};
+    visor::ui::Rectangle branch{screen};
+    visor::ui::ScrollView view{screen, 100};
+    InputRouter input;
+    VISOR_CHECK(root.add_child(&branch));
+    VISOR_CHECK(branch.add_child(&view));
+    const PointerDown down{.button = 1, .pos = view.thumb_bounds().pos};
+    visor::ui::dispatch_event(root, input, down, 0, false);
+    branch.set_visible(false);
+    branch.set_visible(true);
+    move(root, input, {75, 30});
+    VISOR_CHECK_EQ(input.press_owner(), nullptr);
+    VISOR_CHECK_EQ(view.scroll_offset(), 0);
+    visor::ui::dispatch_event(root, input, down, 0, false);
+    VISOR_CHECK(root.remove_child(&branch));
+    VISOR_CHECK(root.add_child(&branch));
+    move(root, input, {75, 30});
+    VISOR_CHECK_EQ(view.scroll_offset(), 0);
+}
+
 } // namespace
 
 // NOLINTNEXTLINE(misc-use-internal-linkage) -- registry entry, called from main.cpp.
 void run_popup_tests() {
+    interrupted_presses();
+    interrupted_drag();
     const RectI root_bounds{.pos = PointI{0, 0}, .size = SizeI{.w = 40, .h = 40}};
 
     // Construction hides the layer. open adopts the content, raises the

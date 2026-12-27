@@ -1,6 +1,6 @@
 # visor
 
-取模工具 + 跨宿主 GUI 框架。同一份 GUI 核心按构建配置运行于四类环境：裸机 MCU 加单色 OLED、裸机 MCU 加 SPI 彩屏、Cinux（作者的 x86-64 教学操作系统）、桌面宿主。语言 C++23，禁异常、禁 RTTI，核心无第三方依赖。配套的取模工具把汉字与图片转成点阵数组，最终工具界面用本框架自己写。
+visor 是一个跨宿主 GUI 框架，配套的取模工具能把汉字与图片转成点阵数组。我们用 C++23 编写框架，禁用异常和 RTTI，基础库选用 aex。你可以先在桌面上运行示例。我们还在为裸机 MCU 的单色 OLED、SPI 彩屏和 Cinux（作者的 x86-64 教学操作系统）适配同一套 GUI 核心，计划用它来写取模工具的界面。
 
 这是一个从零教学工程：不 fork 现成仓库当起点，正文就是框架从零搭起来的过程本身，配[中文跟跑教程](document/tutorials/01-skeleton.md)。我们按批次推进，每批测试全部通过才算完成，批与批的推进记录收在[教程目录](document/tutorials/README.md)。
 
@@ -15,8 +15,12 @@ visor 面向想看一个跨宿主 GUI 框架如何从零搭起来的读者。想
 - 构建与验证骨架。CTest 统一跑测试，验收脚本把九道检查（普通构建、ASan/UBSan、TSan、格式、静态检查、取模工具独立构建、no-void-cast 强转拒绝、Doxygen 头文件地板、构建守卫）合成一条命令。
 - 基础词汇库。`Point`/`Size`/`Rect` 几何模板按半开区间语义处理矩形，`BitRange`/`BitMask`/`Bitmap` 位操作库自 Cinux 移植，1bpp 位布局画布行主序、MSB 在前。
 - 事件与时间。指针与键盘的按下、抬起、移动事件用 `std::variant` 承载，宿主表提供显示提交、事件读取、毫秒时钟与拉起程序四口，核心经表旁的判空自由函数拉取，空表不终止。
-- 控件层。`Widget` 树先序绘制、逆序命中，焦点链随 Tab 导航，已有 `Rectangle`、`Button`、`Checkbox`、`Label`、`Slider`、`TextBox`、`RadioGroup`、`Dropdown`、`Knob` 九个控件加 `HBox`/`VBox` 排列盒，下拉框打开时经 set_bounds 长成列表、新旧两框都申报欠画，`Label` 靠文本测量自己定尺寸，盒子排子走 `set_bounds`（新旧两框都申报欠画），单选组与下拉框收编了四个带外方向键的首批消费者，`Knob` 是 270 度表盘、按角度定位、指针跟手、方框四角可抓的第九个控件。运行时主题（`set_theme` 沿树换极性，切换即申报欠画）与逐角圆角（`fill_rounded` 逐行跨度）就位。核心点名 Tab、Enter、Space、Backspace 与四个方向键（方向键取带外值，避开与文本码点约定的正面相撞），其余键码归宿主与控件自行解释，产文本的宿主把可打印键按码点送入（空格的 32 与激活的 57 各读各的，激活消费者两者都认）。运行循环一轮一键（按下与抬起永不同轮，按压帧由结构担保），Button 键盘与指针双路激活，抬起配对完成。指针交互有捕获语义：按压归属住 InputRouter，移动有主归主（拖拽）、无主按命中（悬停），点击合成为松手落回界内才开火。
-- 位图与字形。`MonoBitmap` 视图吃 fontgen 生成的点阵头文件，`Painter::draw_bitmap` 以墨水传送语义绘制，整数缩放每位变块，条带重放下与整幅逐像素一致。
+- 控件层。你可以用 `HBox` 和 `VBox` 排列 `Button`、`Checkbox`、`Label`、`Slider`、`TextBox`、`RadioGroup`、`Dropdown` 和 `Knob` 等控件。`Label` 按文本尺寸调整边界，`Knob` 的指针在 270 度范围内跟随拖动，按住方框的四角也能拖动。布局变化或下拉框展开时，`set_bounds` 会请求重画新旧两个区域。你还可以用 `set_theme` 切换控件树的主题，用 `fill_rounded` 分别指定四个角的半径。
+- 键盘与指针操作。你可以按 Tab 切换焦点，用方向键调整单选组和下拉框，按 Enter 或空格键激活按钮。你按下鼠标左键后，`InputRouter` 会把拖动事件交给最初按下的控件，只有在它的范围内松开才算点击。未按下鼠标键时，指针所在的控件接收悬停事件。运行循环每轮最多处理一个键盘事件，键盘按键的按下和抬起分属不同轮次。`Widget` 树按先序绘制，按相反顺序查找指针命中的控件。
+- 键码。你在接入键盘时，需要把方向键映射到 visor 定义的键码，以避开可打印 ASCII 的范围。按钮接受同一个空格键的两种编码：空格字符的码点 32 和 evdev 键码 57。除了上面提到的按键，核心还识别 Esc 和 Backspace，其余键码由宿主与控件解释。
+- 鼠标按键编号。visor 用 1 表示左键、2 表示中键、3 表示右键。evdev 和 Wayland 适配器原来把右键映射为 2、中键映射为 3。如果你依赖旧编号，请改用 `kPointerMiddle` 和 `kPointerSecondary` 分别判断中键和右键。接入 Cinux 时，请给每条输入流各建一个 `visor::host::cinux::WireState`，从空状态开始，逐条调用 `translate_event(state, wire)`。松开按键时，只有结合这条流之前的按键状态，才能判断松开的是哪个键。
+- 绘图基元。你可以用 `visor/ui/shapes/shapes.hpp` 里的函数画折线、圆弧、椭圆、扇形和多边形。要把图形放进控件树，可以用 `Rectangle` 画带圆角和内边框的面板，用 `Separator` 画水平或垂直分隔线，用 `Image` 显示已经解码的像素。
+- 位图与字形。你可以用 `visor::draw::PixelSource` 借用 `Mono1`、`RGB565` 或 `XRGB8888` 像素。对取模工具生成的点阵数组，先组装 `MonoBitmap` 视图，再用它构造 `PixelSource`。调用 `painter.draw_pixels(at, source)` 时，黑色像素也会覆盖画布。给字形着色时，你可以用 `painter.draw_pixels(at, source, ink, scale)`，只把非黑像素画成指定颜色的方块，按整数倍放大。绘制期间请保持原始像素数据不变。`Image` 只复制 `PixelSource` 视图，你要保留底层像素数据，直到控件不再使用这份数据。
 - 文本。UTF-8 解码住 `base`，`MonoFont` 视图组装字模组头文件（码点二分查表、共享位块、每字模自带 advance 与偏移），`TextLayout` 游标是间距规则唯一住处，`measure_text` 与 `draw_text` 同源，换行与缺字跳过都有判例。
 - 渲染管线。绘制发生在场景坐标系的窗口里，缓冲形状由编译期光栅 profile（尺寸与像素格式一对）决定，屏幕尺寸只是运行期循环参数，整幅、水平条带与交换缓冲（`SwapCanvas` 双店换向，前台永远持有上一个完整轮）是同一模型的三种配置，三档格式下条带重画与整幅逐像素一致有判例（480×320 屏、64 行条带三档的字节预算写成 static_assert）。控件状态改变时当场申报欠画区域，`run_dirty` 一轮只重画被申报的条带，区域装不下时折叠成包围盒，保证不漏画。区域提交有整字节快路径：字节对齐时按字节搬，尾位掩码融合不殃及邻居，逐位路径留作正确性底线。
 - 动画与帧循环。`examples/signal` 在宿主时钟上推进相位，`tick` 在绘制外写状态、只申报示波区欠画；HOLD 冻结时一轮零提交，固定相位快照与离屏自测让动画可复现。波形走定点正弦表与两像素 Bresenham，不碰浮点。
@@ -28,7 +32,15 @@ visor 面向想看一个跨宿主 GUI 框架如何从零搭起来的读者。想
 
 ## 构建与验证
 
-需要一个支持 C++23 的编译器（比如 GCC）、CMake 3.28 以上与 Ninja，X11 开发库（Xlib 系统库，X11 宿主与示例链接它）。clang-format、clang-tidy、Doxygen 是可选的开发工具：装了才有格式检查、静态检查与 API 文档三个目标，没装不影响 configure、构建与测试。工具版本不设卡，不同版本的检查结论可能略有出入，这是接受的漂移。
+无论你选哪个配置档，构建 visor 都需要 aex。我们把子模块固定在 `v0.1.0`（`7068409`）。第一次配置前，在 visor 仓库根目录运行下面的命令，只取 aex，不递归下载它的旧示例依赖：
+
+```bash
+git submodule update --init -- third_party/base/aex
+```
+
+在 Linux 上按默认配置构建时，你需要支持 C++23 的编译器、CMake 3.28 以上、Python 3.11 以上、Ninja 和 pkg-config。请安装 X11 开发库、`wayland-client` 1.26 以上、`wayland-protocols` 和 `wayland-scanner`。如果只想编译框架，不想安装窗口系统的开发库，你可以直接选下文的 `core-only` 档。
+
+要运行默认测试，你还需要 Xvfb、Weston 和支持 C++23 的 ARM Linux 交叉编译器。请确认 `XDG_RUNTIME_DIR` 指向当前用户可写的目录，Weston 要在其中创建套接字。交叉编译测试依次查找 `/opt/arm-gnu-toolchain/bin/arm-none-linux-gnueabihf-g++`、`PATH` 中的 `arm-linux-gnueabihf-g++` 和 `aarch64-linux-gnu-g++`，三者都没有时测试会失败。
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++
@@ -36,44 +48,80 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
+测试全部通过时，你会在 CTest 的汇总里看到 `100% tests passed`。如果还要检查格式、运行静态分析或生成 API 文档，请分别安装 clang-format、clang-tidy 或 Doxygen。普通构建和测试不需要这三个工具。
+
+默认构建完成后，你可以在仓库根目录运行 `primitives_gallery`，无需开窗就能生成一张 PPM 图片，对比同一份像素按原尺寸、居中、等比缩放和裁剪显示的效果。省略输出路径时，程序在当前目录生成 `primitives_gallery.ppm`。
+
+```bash
+./build/examples/primitives_gallery build/primitives_gallery.ppm
+```
+
+默认档还提供 `desktop_controls`。你可以用 `--menu` 和 `--dialog` 分别保存菜单和确认框的快照。`--self-test` 运行离屏自测，成功时会显示 `desktop_controls self-test: ok`。在 Linux 默认配置下，`--window` 需要可用的 X11 显示。
+
+```bash
+./build/examples/desktop_controls --menu build/menu.ppm
+./build/examples/desktop_controls --dialog build/dialog.ppm
+./build/examples/desktop_controls --self-test
+./build/examples/desktop_controls --window
+```
+
+在窗口里，你可以右击树或列表中的一行，从菜单选择 `RESET VIEW...`，在弹出的对话框中确认后，选中行和滚动位置就会重置。窗口只操作示例数据，不会读写路径指向的文件。
+
+路径栏只接受可打印的 ASCII 字符，最多容纳 64 字节。你可以按 Enter 提交，按 Esc 恢复上次提交的路径，首次提交前则恢复初始路径。如果你在满 64 字节后继续输入，路径栏会拒绝多出的字符并禁止提交。用 Backspace 删除一个字符或按 Esc 恢复路径后，就能再次提交。
+
 ### 构建配置
 
-构建由 `config/` 下的 TOML 描述，不从命令行堆 `-D`。三层合并，后者覆盖前者：
+你可以用 TOML 选择要构建的宿主和功能。配置按以下顺序合并，后者覆盖前者：
 
 - `config/base.toml` 放每个键的默认值。
 - `config/profiles/<名字>.toml` 由 `-DVISOR_PROFILE=<名字>` 选中，只写和默认不同的键。
 - `visor.local.toml` 是个人覆盖，住仓根，已 gitignore，样板见 `config/visor.local.example.toml`。
 
-读取、校验与合并由 `tools/build-config/config_ladder.py` 完成，只用 Python 标准库（3.11 以上的 `tomllib`），不需要任何第三方包。哪些宿主、哪些功能存在，住 `config/schema.toml`，加功能只改 schema 一行。configure 阶段需要 python3。
+你可以在 `config/schema.toml` 里查到支持的宿主和功能。`tools/build-config/config_ladder.py` 用 Python 标准库读取、校验并合并配置，不需要安装第三方包。
 
-默认档带全部宿主、测试与示例。`core-only` 档去掉 X11 与 Wayland，在没装桌面开发库的机器上也能 configure：
-
-```bash
-cmake -S . -B build -G Ninja -DVISOR_PROFILE=core-only
-```
-
-运行时图像解码是可选功能，默认关。要打开它，先拉子模块，再选 `pc-image` 档：
+默认档启用 X11、Wayland、测试和示例。你可以用 `core-only` 档关掉这四项：
 
 ```bash
-git submodule update --init --recursive
-cmake -S . -B build -G Ninja -DVISOR_PROFILE=pc-image
+cmake -S . -B build-core -G Ninja -DVISOR_PROFILE=core-only
+cmake --build build-core
 ```
 
-configure 会打印合并后的结果和八位指纹，指纹同时写进生成的 `build_config.hpp`，产物自己说得出按哪份配置编的。配置里出现未登记的键会直接报错，不会静默回落到默认值。验收脚本与 CI 一律加 `-DVISOR_LOCAL_CONFIG=OFF`，个人文件影响不到它们。
+在 PC 和 MCU 上，你的应用都链接同一个 CMake 目标 `visor.ui`，无需选择内存模式。CMake 会一并链接静态库 `visor.host`，它为 aex 提供默认的内存分配和释放函数。
 
-测试全部通过时 ctest 汇总 `100% tests passed`。判例集里有一道交叉编译判例，把 Cinux 链接的各层喂给交叉工具链编译，优先进 `/opt/arm-gnu-toolchain` 的 armv7 编译器（i.MX6ULL 判例机的目标架构），PATH 或系统的 ARM 工具链兜底，全部缺席时这道判例大声失败。
+要让 aex 把板上的内存池当作堆，你只需在最终应用的源文件里定义 `aex::host::Allocate` 和 `aex::host::Deallocate`。链接时就会选用这两个函数，不需要配置开关或运行时注册。标准库和 FreeType 的内部分配不会自动改用 aex，运行库用哪块内存作堆由板端决定。
 
-每批收尾的必跑验收是一条命令，九道检查（普通构建、ASan/UBSan、TSan、格式、静态检查、取模工具独立构建、no-void-cast 强转拒绝、Doxygen 头文件地板、构建守卫）任何一步失败即停，单项怎么手动跑也见 [验收脚本 README](scripts/checks/README.md)：
+你可以参考 [Cortex-M4 堆分配测试](tests/mcu/heap.cpp)。测试让 newlib 和 aex 共用一个 16 KiB 内存池，检查进入 `main` 前能否创建 `Label`，池满时更新失败是否保留原有文本和边界，以及归还内存后能否重试并重绘。
+
+如果你要在 QEMU 中运行这项 Cortex-M4 堆分配测试，除了 CMake 3.28 以上、Ninja 和 Python 3.11 以上，还需要 `qemu-system-arm`、`timeout` 和 Arm GNU 裸机工具链。请确认工具链包含 C++23 标准库、newlib 和用于半主机通信的 `rdimon.specs`。
+
+在仓库根目录运行下面的脚本时，CMake 使用 `core-only` 档，只交叉构建 `visor.ui` 及其依赖。脚本随后单独编译并链接测试程序，交给 QEMU 运行。测试成功时，你会看到 `M4: startup, pool exhaustion, repaint and reuse passed.`
 
 ```bash
-VISOR_CHECK_JOBS=4 scripts/checks/acceptance.sh
+bash scripts/checks/mcu_heap.sh
 ```
 
-同一条验收的 quick lane 也在 CI 里跑（[.github/workflows/visor-check.yml](.github/workflows/visor-check.yml)，Arch 容器，push 与 PR 触发）。
+如果你需要在运行时解码 PNG，请在 aex 之外再初始化 zlib 和 libpng，然后选 `pc-image` 档。自测成功时，你会看到 `png roundtrip self-test: ok`：
+
+```bash
+git submodule update --init -- third_party/base/zlib third_party/image/libpng
+cmake -S . -B build-image -G Ninja -DVISOR_PROFILE=pc-image
+cmake --build build-image --target png_roundtrip
+./build-image/examples/png_roundtrip --self-test
+```
+
+配置时，你可以从 CMake 输出核对合并结果和八位指纹。生成的 `build_config.hpp` 也记录了指纹。配置里出现未登记的键时，`config_ladder.py` 会报错。验收脚本与 CI 用 `-DVISOR_LOCAL_CONFIG=OFF` 排除个人覆盖。
+
+每批收尾时，我们用 `--full` 跑完九道检查和测试，任何一步失败就停。你需要先装好 clang-format 和 clang-tidy。要单独运行某项检查，请看[手动运行单项检查的命令](scripts/checks/README.md#单项手动跑)。
+
+```bash
+VISOR_CHECK_JOBS=4 scripts/checks/acceptance.sh --full
+```
+
+如果你省略 `--full`，脚本会构建并执行检查，但不运行测试程序。向 `main` 推送或提交 PR 会触发 [CI 的快速检查](.github/workflows/visor-check.yml)。
 
 ## 桌面字体
 
-将你的 CMake 目标链接到 `visor.ui`。无论是否启用 FreeType，你都可以使用同一套 `visor::ui` 字体和 `Label` 接口。默认构建不包含轮廓字体文件加载功能。
+无论是否启用 FreeType，你都可以使用同一套 `visor::ui` 字体和 `Label` 接口。默认构建不包含轮廓字体文件加载功能。
 
 要启用文件加载并运行桌面字体测试，请安装 FreeType 开发库，然后在仓库根目录执行以下命令。测试通过时，CTest 会报告 `100% tests passed`。
 
@@ -110,6 +158,7 @@ int main() {
     constexpr std::array fallbacks{std::string_view{"UI CJK"}};
     fonts.set_fallback_families(fallbacks);
     visor::ui::Label title{fonts, {12, 8}, "A 中文 A", {.family = "UI", .pixel_size = 20}};
+    return title.valid() ? 0 : 1;
 }
 ```
 
@@ -119,11 +168,11 @@ int main() {
 
 数据库借用 `bitmap_font` 对象，因此应用必须保留该对象及其引用的字体数据，直到最后一个使用它的布局销毁。应用也必须让数据库比引用它的 `Label` 活得更久。如果应用直接使用 `TextLayout` 排版点阵文本，还要保留布局借用的文本，直到布局销毁。
 
-应用直接用 `MonoFont` 构造 `Label` 时，标签复制 `MonoFont` 视图，不做堆分配。应用仍需保留标签借用的文本、字形表和位图数组，以及后备字体链，直到标签不再使用它们。
+`Label` 默认复制文本。构造后，你可以用 `valid()` 检查标签是否有效。如果 aex 无法为新文本分配缓冲区，`set_text()` 会返回 `false`，原有文本和边界保持不变。直接传入 `MonoFont` 构造标签时，标签复制字体视图，借用文本。你需要保留文本、字形表、位图数组和后备字体链，直到标签不再使用它们。
 
 ## Windows 控件演示
 
-`windows` 配置档只启用 Win32 窗口，不需要 X11、Wayland 或图像子模块。MSVC 与 MinGW 使用不同的构建目录。CMake 按编译器载入 [MSVC](cmake/compilers/MSVC.cmake) 或 [GNU 风格](cmake/compilers/GNUStyle.cmake) 的参数。Windows 配置档仍然用 TOML，不需要 CMake Presets。
+请先按[构建与验证](#构建与验证)中的第一条命令初始化 aex。你可以用 `windows` 档只启用 Win32 窗口，不需要 X11、Wayland 或图像子模块。MSVC 与 MinGW 使用不同的构建目录。CMake 按编译器载入 [MSVC](cmake/compilers/MSVC.cmake) 或 [GNU 风格](cmake/compilers/GNUStyle.cmake) 的参数。Windows 配置档仍然用 TOML，不需要 CMake Presets。
 
 用 MSVC 时，从 Visual Studio Installer 安装「使用 C++ 的桌面开发」工作负载。确认 CMake 3.28 以上和 Python 3.11 以上可用，在 **x64 Native Tools Command Prompt for VS** 里执行：
 
@@ -158,13 +207,18 @@ DISPLAY=:0 ./build/examples/x11_window
 
 ## 字体演示
 
+请先按[桌面字体](#桌面字体)中的步骤安装 FreeType 开发库，用 `pc-fonts` 档配置 `build-fonts`。这个示例需要启用桌面字体、X11 和离屏宿主。你可以在仓库根目录用自带的测试字体运行自测。生成快照前，请把命令中的 `/path/to/font.ttf` 换成你自己的字体文件路径。字体需要包含 `Application default font` 和 `Visor 2.0 点阵与轮廓` 里的所有字符。最后一条命令需要可用的 X11 显示。
+
 ```bash
-DISPLAY=:0 ./build/examples/font_demo
-./build/examples/font_demo --snapshot build/font-demo.pbm /usr/share/fonts/你的字体.ttf
-./build/examples/font_demo --self-test tests/desktop/fixtures/visor-test-latin.ttf
+cmake --build build-fonts --target font_demo
+./build-fonts/examples/font_demo --self-test tests/desktop/fixtures/visor-test-latin.ttf
+./build-fonts/examples/font_demo --snapshot build-fonts/font-demo.pbm "/path/to/font.ttf"
+./build-fonts/examples/font_demo
 ```
 
-`examples/font_demo` 把字库线的两条路放进同一屏：页眉页脚与第一行永远走内置点阵字库，下面两行跟随 `Application` 的默认字体——启动时是点阵回退，命令行给一个字体文件后，`Application::add_font_file` 注册轮廓字体，Label 自己重新测量换上新脸。第二行的混排句子用来展示缺字回退：字库没有的字从 fallback 链找。这个示例只在 `desktop_fonts` 打开、X11 宿主在场时构建；判例随 ctest 的 `visor.font_demo.selftest` 跑，不带字体文件时只验测量与点阵回退。
+自测成功时，你会看到 `font demo self-test: ok`。不带字体文件运行自测时，程序只检查文本测量和点阵回退。传入文件后，`Application::add_font_file` 注册轮廓字体，程序还会检查跟随默认字体的标签是否重新测量。CTest 中对应的测试名是 `visor.font_demo.selftest`。
+
+你可以对比快照和窗口中的三行文字。页眉、页脚和第一行始终用内置点阵字体。下面两行跟随 `Application` 的默认字体，在快照中使用你提供的轮廓字体，在不带参数打开的窗口中使用内置点阵字体。
 
 ## 单色信号台演示
 

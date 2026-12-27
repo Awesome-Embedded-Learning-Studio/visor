@@ -59,7 +59,7 @@ class Button : public Widget {
     void set_on_activate(ActivateHandler handler, void* context = nullptr) noexcept;
 
     /** @brief Sets a centered label; its storage and font must outlive the button. */
-    void set_label(std::string_view text, const draw::MonoFont& font) noexcept;
+    void set_label(std::string_view text, const draw::MonoFont& font, int scale = 1) noexcept;
     /** @brief Outlined buttons use the same press feedback as filled buttons. */
     void set_outlined(bool on) noexcept;
 
@@ -71,12 +71,16 @@ class Button : public Widget {
                          [[maybe_unused]] host::Modifiers modifiers) noexcept override;
     /** @brief Releases the pointer press, activating when the release lands inside. */
     void on_pointer_up(base::PointI at) noexcept override;
+    /** @brief Cancels a pointer press without firing the handler. */
+    void on_pointer_cancel() noexcept override;
     /** @brief Takes Enter or Space as the keyboard press, first key only. */
     void on_key_down(std::uint32_t code, host::Modifiers modifiers) noexcept override;
     /** @brief Releases the held key, activating on its matching up. */
     void on_key_up(std::uint32_t code, host::Modifiers modifiers) noexcept override;
 
   protected:
+    /** @brief A key held across a focus change cannot activate its former owner. */
+    void on_focus_lost() noexcept override { key_pressed_ = false; }
     /**
      * @brief Paints the filled or outlined face, darkened while pressed, plus
      * the centered label.
@@ -89,6 +93,7 @@ class Button : public Widget {
 
     std::string_view label_;
     const draw::MonoFont* font_ = nullptr;
+    int scale_ = 1;
     bool outlined_ = false;
     bool pointer_pressed_ = false;
     bool key_pressed_ = false;

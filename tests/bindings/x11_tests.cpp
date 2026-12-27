@@ -65,56 +65,52 @@ void run_x11_tests() {
         }
     }
 
-    // The named keys keep the core's numbers: Backspace, Tab and Enter on
-    // their evdev values, press and release carrying the same code.
+    // Both edges carry the same named code, including Escape and the arrows.
     {
-        const auto back = visor::host::x11::translate_key(XK_BackSpace, true, 0);
-        VISOR_CHECK(back.has_value());
-        if (back.has_value()) {
-            VISOR_CHECK_EQ(std::get<KeyDown>(*back).code, visor::host::kKeyBackspace);
-        }
-        const auto tab = visor::host::x11::translate_key(XK_Tab, false, 0);
-        VISOR_CHECK(tab.has_value());
-        if (tab.has_value()) {
-            VISOR_CHECK_EQ(std::get<KeyUp>(*tab).code, visor::host::kKeyTab);
-        }
-        const auto enter = visor::host::x11::translate_key(XK_Return, true, 0);
-        VISOR_CHECK(enter.has_value());
-        if (enter.has_value()) {
-            VISOR_CHECK_EQ(std::get<KeyDown>(*enter).code, visor::host::kKeyEnter);
-        }
-    }
-
-    // The arrows land out-of-band: the keysym numbers (0xff52 band) are not
-    // what the core compares, the table is the bridge. Down and up share the
-    // code, all four directions.
-    {
-        struct ArrowWord {
+        struct NamedKey {
             std::uint32_t keysym;
             std::uint32_t code;
         };
-        const std::array<ArrowWord, 4> arrows{
+        const std::array<NamedKey, 8> keys{
             {
+                {.keysym = XK_Escape, .code = visor::host::kKeyEscape},
+                {.keysym = XK_BackSpace, .code = visor::host::kKeyBackspace},
+                {.keysym = XK_Tab, .code = visor::host::kKeyTab},
+                {.keysym = XK_Return, .code = visor::host::kKeyEnter},
                 {.keysym = XK_Up, .code = visor::host::kKeyUp},
                 {.keysym = XK_Down, .code = visor::host::kKeyDown},
                 {.keysym = XK_Left, .code = visor::host::kKeyLeft},
                 {.keysym = XK_Right, .code = visor::host::kKeyRight},
             },
         };
-        for (const ArrowWord& arrow : arrows) {
-            const auto down = visor::host::x11::translate_key(arrow.keysym, true, 0);
+        for (const NamedKey& key : keys) {
+            const auto down = visor::host::x11::translate_key(key.keysym, true, 0);
             VISOR_CHECK(down.has_value());
             if (down.has_value()) {
                 VISOR_CHECK(std::holds_alternative<KeyDown>(*down));
-                VISOR_CHECK_EQ(std::get<KeyDown>(*down).code, arrow.code);
+                VISOR_CHECK_EQ(std::get<KeyDown>(*down).code, key.code);
             }
-            const auto up = visor::host::x11::translate_key(arrow.keysym, false, 0);
+            const auto up = visor::host::x11::translate_key(key.keysym, false, 0);
             VISOR_CHECK(up.has_value());
             if (up.has_value()) {
                 VISOR_CHECK(std::holds_alternative<KeyUp>(*up));
-                VISOR_CHECK_EQ(std::get<KeyUp>(*up).code, arrow.code);
+                VISOR_CHECK_EQ(std::get<KeyUp>(*up).code, key.code);
             }
         }
+    }
+
+    // The printable fast path ends at tilde. A wider keysym must not be
+    // truncated to a known key, even when the low 16 bits match.
+    {
+        const auto tilde = visor::host::x11::translate_key(XK_asciitilde, true, 0);
+        const auto* key = tilde ? std::get_if<KeyDown>(&*tilde) : nullptr;
+        VISOR_CHECK(key != nullptr);
+        if (key != nullptr) {
+            VISOR_CHECK_EQ(key->code, 0x7eU);
+        }
+        VISOR_CHECK(!visor::host::x11::translate_key(0x1f, false, 0).has_value());
+        VISOR_CHECK(!visor::host::x11::translate_key(0x7f, true, 0).has_value());
+        VISOR_CHECK(!visor::host::x11::translate_key(0x1'0000U + XK_Left, true, 0).has_value());
     }
 
     // Words the table does not know drop to nothing: function keys, keypad
@@ -127,35 +123,32 @@ void run_x11_tests() {
         VISOR_CHECK(!visor::host::x11::translate_key(0, true, 0).has_value());
     }
 
-    // Pointer buttons pass their number and position through: a left press
-    // at (12, 34), a right release at the origin. The wheel (4 and 5) is a
-    // scroll, not a button word -- it drops until a scroll layer exists.
+    // The three pointer buttons preserve their number on both edges. The
+    // wheel is a scroll, not another button.
     {
         XButtonEvent word{};
-        word.type = ButtonPress;
-        word.button = Button1;
-        word.x = 12;
-        word.y = 34;
-        word.state = ShiftMask;
-        const auto down = visor::host::x11::translate_button(word);
-        VISOR_CHECK(down.has_value());
-        if (down.has_value()) {
-            VISOR_CHECK(std::holds_alternative<PointerDown>(*down));
-            VISOR_CHECK_EQ(std::get<PointerDown>(*down).button, 1U);
-            VISOR_CHECK_EQ(std::get<PointerDown>(*down).pos.x, 12);
-            VISOR_CHECK_EQ(std::get<PointerDown>(*down).pos.y, 34);
-            VISOR_CHECK(std::get<PointerDown>(*down).modifiers.shift);
-        }
-
-        word.type = ButtonRelease;
-        word.button = Button3;
-        word.x = 0;
-        word.y = 0;
-        const auto up = visor::host::x11::translate_button(word);
-        VISOR_CHECK(up.has_value());
-        if (up.has_value()) {
-            VISOR_CHECK(std::holds_alternative<PointerUp>(*up));
-            VISOR_CHECK_EQ(std::get<PointerUp>(*up).button, 3U);
+        for (const unsigned int button : {Button1, Button2, Button3}) {
+            word.type = ButtonPress;
+            word.button = button;
+            word.x = 12;
+            word.y = 34;
+            word.state = ShiftMask;
+            const auto down = visor::host::x11::translate_button(word);
+            VISOR_CHECK(down.has_value());
+            if (down) {
+                VISOR_CHECK_EQ(std::get<PointerDown>(*down).button, button);
+                VISOR_CHECK_EQ(std::get<PointerDown>(*down).pos.x, 12);
+                VISOR_CHECK_EQ(std::get<PointerDown>(*down).pos.y, 34);
+                VISOR_CHECK(std::get<PointerDown>(*down).modifiers.shift);
+            }
+            word.type = ButtonRelease;
+            word.x = 0;
+            word.y = 0;
+            const auto up = visor::host::x11::translate_button(word);
+            VISOR_CHECK(up.has_value());
+            if (up) {
+                VISOR_CHECK_EQ(std::get<PointerUp>(*up).button, button);
+            }
         }
 
         word.type = ButtonPress;

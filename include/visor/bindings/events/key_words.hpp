@@ -38,7 +38,7 @@ struct KeyUp {
  * Every other code stays host-defined and opaque: controls may
  * receive it and ignore it, never decode it.
  *
- * Backspace, Tab and Enter follow the evdev table so a Linux host
+ * Escape, Backspace, Tab and Enter follow the evdev table so a Linux host
  * passes them through untouched. The arrows deliberately do not:
  * evdev's arrow numbers (103 through 108) sit inside printable
  * ASCII, colliding head-on with the text convention (a host that
@@ -51,6 +51,7 @@ struct KeyUp {
  * kKeySpace share 57 by the convention and each consumer reads its
  * own meaning.
  */
+inline constexpr std::uint32_t kKeyEscape = 1;
 inline constexpr std::uint32_t kKeyBackspace = 14;
 inline constexpr std::uint32_t kKeyTab = 15;
 inline constexpr std::uint32_t kKeyEnter = 28;

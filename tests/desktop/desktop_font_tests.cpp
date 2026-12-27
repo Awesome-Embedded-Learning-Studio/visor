@@ -15,11 +15,11 @@
 #include "visor/canvas/color.hpp"
 #include "visor/canvas/pixel_traits.hpp"
 #include "visor/draw/coverage_bitmap.hpp"
-#include "visor/ui/application.hpp"
-#include "visor/ui/canvas_painter.hpp"
 #include "visor/ui/font/font.hpp"
 #include "visor/ui/layout/text_layout.hpp"
-#include "visor/ui/theme.hpp"
+#include "visor/ui/painter/canvas_painter.hpp"
+#include "visor/ui/runtime/application.hpp"
+#include "visor/ui/style/theme.hpp"
 #include "visor/ui/widgets/label/label.hpp"
 
 namespace {

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "../event_wire_detail.hpp"
 #include "visor/base/geometry/point.hpp"
 #include "visor/bindings/events.hpp"
 #include "visor/bindings/events/key_words.hpp"
@@ -12,37 +13,18 @@
 namespace visor::host::wayland {
 namespace {
 
-// The arrows take the core's out-of-band values, the same relocation B16
-// settled for the evdev and X11 translators: evdev's 103 to 108 sit inside
-// printable ASCII, colliding head-on with a text host's code points.
-constexpr std::uint32_t kEvdevArrowUp = 103;
-constexpr std::uint32_t kEvdevArrowLeft = 105;
-constexpr std::uint32_t kEvdevArrowRight = 106;
-constexpr std::uint32_t kEvdevArrowDown = 108;
-
 std::optional<std::uint32_t> named_key(std::uint32_t code) noexcept {
-    switch (code) {
-        case kEvdevArrowUp:
-            return host::kKeyUp;
-        case kEvdevArrowDown:
-            return host::kKeyDown;
-        case kEvdevArrowLeft:
-            return host::kKeyLeft;
-        case kEvdevArrowRight:
-            return host::kKeyRight;
-        default:
-            return std::nullopt;
-    }
+    return detail::named_arrow_key(code);
 }
 
 std::optional<std::uint32_t> button_number(std::uint32_t button) noexcept {
     switch (button) {
         case kButtonLeft:
-            return 1;
+            return host::kPointerPrimary;
         case kButtonRight:
-            return 2;
+            return host::kPointerSecondary;
         case kButtonMiddle:
-            return 3;
+            return host::kPointerMiddle;
         default:
             return std::nullopt;
     }
@@ -50,13 +32,12 @@ std::optional<std::uint32_t> button_number(std::uint32_t button) noexcept {
 
 } // namespace
 
+// The protocol's mask words and the shared helper's layout agree bit for
+// bit; the assert keeps a header drift from silently flipping a flag.
+static_assert(kModShift == 0x01 && kModControl == 0x04 && kModAlt == 0x08 && kModSuper == 0x40);
+
 host::Modifiers translate_modifiers(std::uint32_t xkb_mask) noexcept {
-    return host::Modifiers{
-        .shift = (xkb_mask & kModShift) != 0,
-        .ctrl = (xkb_mask & kModControl) != 0,
-        .alt = (xkb_mask & kModAlt) != 0,
-        .super = (xkb_mask & kModSuper) != 0,
-    };
+    return detail::modifiers_from_mask(xkb_mask, kModShift, kModControl, kModAlt, kModSuper);
 }
 
 std::optional<host::Event> translate_key(std::uint32_t code, bool pressed,

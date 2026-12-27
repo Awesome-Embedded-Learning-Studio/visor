@@ -35,13 +35,13 @@ enum class PixelFormat : std::uint8_t { Mono1, RGB565, XRGB8888 };
 [[nodiscard]] constexpr std::size_t row_bytes(PixelFormat format, std::size_t width) noexcept {
     switch (format) {
         case PixelFormat::Mono1:
-            return (width + 7) / 8;
+            return canvas::Mono1Traits::bytes_per_row(width);
         case PixelFormat::RGB565:
             return width * 2;
         case PixelFormat::XRGB8888:
             return width * 4;
     }
-    return (width + 7) / 8;
+    return canvas::Mono1Traits::bytes_per_row(width);
 }
 
 /**

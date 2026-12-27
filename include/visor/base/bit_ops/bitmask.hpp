@@ -40,6 +40,22 @@ struct BitRange {
 };
 
 /**
+ * @brief   Ones across width bits, right-justified, saturating at the word width.
+ *
+ * @param[in] width   Number of one bits; the full word width or more yields all ones.
+ * @return  A T with its low width bits set.
+ * @since   0.1.0
+ * @ingroup base_bit_ops
+ */
+template <typename T>
+constexpr T ones(std::uint8_t width) {
+    if (width >= sizeof(T) * 8) {
+        return static_cast<T>(~T{0});
+    }
+    return static_cast<T>((T{1} << width) - T{1});
+}
+
+/**
  * @brief   One unsigned word with the named-bit vocabulary on top.
  *
  * @note    raw is the whole storage and stays the width of T in every
@@ -102,7 +118,7 @@ struct BitMask {
     // static_assert at the top of this struct.
     // NOLINTBEGIN(bugprone-signed-bitwise)
     [[nodiscard]] constexpr T extract(BitRange range) const {
-        return static_cast<T>((raw >> range.low) & field_mask(range.width));
+        return static_cast<T>((raw >> range.low) & ones<T>(range.width));
     }
 
     /**
@@ -117,23 +133,10 @@ struct BitMask {
      * @ingroup base_bit_ops
      */
     constexpr void deposit(BitRange range, T value) {
-        const auto placed = static_cast<T>(field_mask(range.width) << range.low);
+        const auto placed = static_cast<T>(ones<T>(range.width) << range.low);
         raw = static_cast<T>((raw & ~placed) | ((value << range.low) & placed));
     }
     // NOLINTEND(bugprone-signed-bitwise)
-
-  private:
-    /**
-     * @brief   Ones across width bits, right-justified.
-     *
-     * @param[in] width   Number of one bits, counted from bit zero.
-     * @return  The width-wide field mask.
-     * @since   0.1.0
-     * @ingroup base_bit_ops
-     */
-    static constexpr T field_mask(std::uint8_t width) {
-        return static_cast<T>((T{1} << width) - T{1});
-    }
 };
 
 /**
@@ -162,22 +165,6 @@ constexpr BitMask<T> mask_bit(std::uint8_t position) {
  */
 constexpr BitRange bit_at(std::uint8_t position) {
     return {.low = position, .width = 1};
-}
-
-/**
- * @brief   Ones across width bits, right-justified, saturating at the word width.
- *
- * @param[in] width   Number of one bits; the full word width or more yields all ones.
- * @return  A T with its low width bits set.
- * @since   0.1.0
- * @ingroup base_bit_ops
- */
-template <typename T>
-constexpr T ones(std::uint8_t width) {
-    if (width >= sizeof(T) * 8) {
-        return static_cast<T>(~T{0});
-    }
-    return static_cast<T>((T{1} << width) - T{1});
 }
 
 } // namespace visor::base::bit

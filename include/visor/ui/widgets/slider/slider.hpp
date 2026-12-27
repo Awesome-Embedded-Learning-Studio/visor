@@ -73,6 +73,8 @@ class Slider : public Widget {
     void on_pointer_move(base::PointI at) noexcept override;
     /** @brief Lets go of the grab; the value stays where the drag left it. */
     void on_pointer_up([[maybe_unused]] base::PointI at) noexcept override;
+    /** @brief Releases an interrupted pointer grab. */
+    void on_pointer_cancel() noexcept override { dragging_ = false; }
 
   protected:
     /** @brief Paints the track line and the outlined handle at the value. */

@@ -1,9 +1,14 @@
 #include "visor/bindings/evdev/event_wire.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <utility>
 
+#include <aex/container/keymap.hpp>
+
+#include "../event_wire_detail.hpp"
 #include "visor/base/bit_ops/bitmask.hpp"
 #include "visor/base/geometry/point.hpp"
 #include "visor/base/geometry/size.hpp"
@@ -18,29 +23,23 @@ namespace {
 // translator does not know is refused rather than leaked as a key.
 constexpr std::uint16_t kButtonBandStart = 0x100;
 
+// This wire's arrow codes are the shared table's own numbers; the assert
+// keeps a header drift from moving a key.
+static_assert(kKeyUp == detail::kEvdevArrowUp && kKeyLeft == detail::kEvdevArrowLeft &&
+              kKeyRight == detail::kEvdevArrowRight && kKeyDown == detail::kEvdevArrowDown);
+
 std::optional<std::uint32_t> named_key(std::uint16_t code) noexcept {
-    switch (code) {
-        case kKeyUp:
-            return host::kKeyUp;
-        case kKeyDown:
-            return host::kKeyDown;
-        case kKeyLeft:
-            return host::kKeyLeft;
-        case kKeyRight:
-            return host::kKeyRight;
-        default:
-            return std::nullopt;
-    }
+    return detail::named_arrow_key(code);
 }
 
 std::uint32_t button_number(std::uint16_t code) noexcept {
     switch (code) {
         case kBtnLeft:
-            return 1;
+            return host::kPointerPrimary;
         case kBtnRight:
-            return 2;
+            return host::kPointerSecondary;
         case kBtnMiddle:
-            return 3;
+            return host::kPointerMiddle;
         default:
             return 0;
     }
@@ -57,30 +56,12 @@ constexpr std::uint8_t kLeftAltPosition = 4;
 constexpr std::uint8_t kRightAltPosition = 5;
 constexpr std::uint8_t kLeftMetaPosition = 6;
 constexpr std::uint8_t kRightMetaPosition = 7;
-constexpr std::uint8_t kNoModifierPosition = 0xFF;
-
-std::uint8_t modifier_position(std::uint16_t code) noexcept {
-    switch (code) {
-        case kKeyLeftShift:
-            return kLeftShiftPosition;
-        case kKeyRightShift:
-            return kRightShiftPosition;
-        case kKeyLeftCtrl:
-            return kLeftCtrlPosition;
-        case kKeyRightCtrl:
-            return kRightCtrlPosition;
-        case kKeyLeftAlt:
-            return kLeftAltPosition;
-        case kKeyRightAlt:
-            return kRightAltPosition;
-        case kKeyLeftMeta:
-            return kLeftMetaPosition;
-        case kKeyRightMeta:
-            return kRightMetaPosition;
-        default:
-            return kNoModifierPosition;
-    }
-}
+constexpr aex::container::KeyMap kModifierPositions{
+    std::pair{kKeyLeftShift, kLeftShiftPosition}, std::pair{kKeyRightShift, kRightShiftPosition},
+    std::pair{kKeyLeftCtrl, kLeftCtrlPosition},   std::pair{kKeyRightCtrl, kRightCtrlPosition},
+    std::pair{kKeyLeftAlt, kLeftAltPosition},     std::pair{kKeyRightAlt, kRightAltPosition},
+    std::pair{kKeyLeftMeta, kLeftMetaPosition},   std::pair{kKeyRightMeta, kRightMetaPosition},
+};
 
 base::bit::BitMask<std::uint8_t> modifier_mask(std::uint8_t first, std::uint8_t second) noexcept {
     return base::bit::mask_bit<std::uint8_t>(first) | base::bit::mask_bit<std::uint8_t>(second);
@@ -93,14 +74,8 @@ int clamped_axis(int current, std::int32_t delta, int extent) noexcept {
         return 0;
     }
     const std::int64_t next = static_cast<std::int64_t>(current) + delta;
-    const std::int64_t last = static_cast<std::int64_t>(extent) - 1;
-    if (next < 0) {
-        return 0;
-    }
-    if (next > last) {
-        return static_cast<int>(last);
-    }
-    return static_cast<int>(next);
+    return static_cast<int>(
+        std::clamp(next, std::int64_t{0}, static_cast<std::int64_t>(extent) - 1));
 }
 
 // The core says wheel up is negative dy. Negating INT32_MIN would overflow,
@@ -117,11 +92,11 @@ std::int32_t negated_steps(std::int32_t value) noexcept {
 EvdevState::EvdevState(base::SizeI screen) noexcept : screen_{screen} {}
 
 void EvdevState::set_modifier(std::uint16_t code, bool pressed) noexcept {
-    const std::uint8_t position = modifier_position(code);
-    if (position == kNoModifierPosition) {
+    const auto position = kModifierPositions.find(code);
+    if (!position) {
         return;
     }
-    held_modifiers_.deposit(base::bit::bit_at(position),
+    held_modifiers_.deposit(base::bit::bit_at(*position),
                             pressed ? std::uint8_t{1} : std::uint8_t{0});
     modifiers_.shift = held_modifiers_.has(modifier_mask(kLeftShiftPosition, kRightShiftPosition));
     modifiers_.ctrl = held_modifiers_.has(modifier_mask(kLeftCtrlPosition, kRightCtrlPosition));

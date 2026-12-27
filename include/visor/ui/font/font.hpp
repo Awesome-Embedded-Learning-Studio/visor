@@ -35,6 +35,7 @@ enum class FontLoadError : std::uint8_t {
     FaceUnavailable,
     UnsupportedFace,
     Unsupported, ///< This build has no outline font loader.
+    OutOfMemory, ///< The host could not provide storage for the registration.
 };
 
 /**

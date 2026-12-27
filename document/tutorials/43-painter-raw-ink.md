@@ -4,7 +4,7 @@
 
 ## 第五个动词：像素当数据贴上来
 
-咱们翻开 `include/visor/ui/painter.hpp`，`draw_image` 排在 `draw_bitmap` 与 `fill_rounded` 中间。头文件注释把它的身份说死，content imagery, not a role，贴的是内容图像，不是语义槽位。槽位咱们垫半句白话，说的就是控件报色时从中取名的七个 ColorRole，控件报名字、主题定颜色，裸墨一节咱们正式展开。咱们把参数逐个念下来。`words` 指向一整块 XRGB8888 像素，每个 32 位字按 0xAARRGGBB 读，高八位是透明度旗标，XRGB 格式把它读作忽略。`width` 与 `height` 是图像自己的尺寸，`stride_words` 是行距，按字数给，因为解码出来的图像常带着自己的行距，行尾可能有衬垫。注释末句把来路说清，this is the verb a windowed program's pixels arrive on，一个窗口程序的像素就从它到达画笔：
+咱们翻开 `include/visor/ui/painter/painter.hpp`，`draw_image` 排在 `draw_bitmap` 与 `fill_rounded` 中间。头文件注释把它的身份说死，content imagery, not a role，贴的是内容图像，不是语义槽位。槽位咱们垫半句白话，说的就是控件报色时从中取名的七个 ColorRole，控件报名字、主题定颜色，裸墨一节咱们正式展开。咱们把参数逐个念下来。`words` 指向一整块 XRGB8888 像素，每个 32 位字按 0xAARRGGBB 读，高八位是透明度旗标，XRGB 格式把它读作忽略。`width` 与 `height` 是图像自己的尺寸，`stride_words` 是行距，按字数给，因为解码出来的图像常带着自己的行距，行尾可能有衬垫。注释末句把来路说清，this is the verb a windowed program's pixels arrive on，一个窗口程序的像素就从它到达画笔：
 
 ```cpp
     /// @brief Pastes a rectangle of XRGB8888 words (0xAARRGGBB values, stride_words
@@ -130,7 +130,7 @@
 
 ## 文本走位：一对孪生共享同一条路
 
-文本层同样的题目咱们看大一码。`draw_text` 与 `draw_text_clipped` 各长一个 Ink 孪生，摆位决策绝不能写两份，字距、裁剪、边界像素的逐点 fill，任何一份走样，两条路当场分家。`src/ui/text.cpp` 的解法是把走位抽成色无关的模板帮手：
+文本层同样的题目咱们看大一码。`draw_text` 与 `draw_text_clipped` 各长一个 Ink 孪生，摆位决策绝不能写两份，字距、裁剪、边界像素的逐点 fill，任何一份走样，两条路当场分家。`src/ui/font/text.cpp` 的解法是把走位抽成色无关的模板帮手：
 
 ```cpp
 // The walk lives once per shape and stays color-agnostic: a ColorRole and

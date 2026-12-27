@@ -65,14 +65,16 @@ void run_cross_tests() {
     const std::filesystem::path here = std::filesystem::path(__FILE__).parent_path();
     const std::filesystem::path source = here / "cross_probe.cpp";
     const std::filesystem::path include = here.parent_path().parent_path() / "include";
+    const auto aex = include.parent_path() / "third_party/base/aex/include";
     const std::filesystem::path object =
         std::filesystem::temp_directory_path() / "visor-cross-probe.o";
     // The project's own compile line, the same flags the desktop build uses,
     // handed to the cross compiler: the Cinux-linking layers must compile
     // for the target or the judgment stops here.
     const std::string command = compiler + " -std=c++23 -fno-exceptions -fno-rtti -Wall -Wextra" +
-                                " -Werror -I" + include.string() + " -c " + source.string() +
-                                " -o " + object.string() + " 2>&1";
+                                " -Werror -I\"" + include.string() + "\" -isystem \"" +
+                                aex.string() + "\" -c \"" + source.string() + "\" -o \"" +
+                                object.string() + "\" 2>&1";
     VISOR_CHECK_EQ(run_command(command), 0);
     VISOR_CHECK(std::filesystem::exists(object));
     VISOR_CHECK(std::filesystem::file_size(object) > 0);

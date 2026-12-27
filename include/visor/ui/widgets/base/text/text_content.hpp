@@ -34,8 +34,13 @@ class TextContent {
     [[nodiscard]] virtual base::SizeI size() const noexcept = 0;
     /** @brief Paints the text at the widget's origin. */
     virtual void draw(const Painter& painter, base::PointI origin) const noexcept = 0;
-    /** @brief Replaces the text and updates its measurement. */
-    virtual void set_text(std::string_view text) noexcept = 0;
+    /** @return Whether the label acquired the initial text. */
+    [[nodiscard]] virtual bool valid() const noexcept { return true; }
+    /**
+     * @brief Updates the text and its measurement.
+     * @return False if the previous text had to be retained.
+     */
+    virtual bool set_text(std::string_view text) noexcept = 0;
     /** @brief Applies a font request.
      * @return Whether the font request was supported and changed the layout. */
     virtual TextUpdate set_font(Font font) noexcept = 0;
@@ -57,8 +62,11 @@ class BitmapText final : public TextContent {
     [[nodiscard]] base::SizeI size() const noexcept override;
     /** @brief Paints the bitmap text at the widget's origin. */
     void draw(const Painter& painter, base::PointI origin) const noexcept override;
-    /** @brief Borrows the new text in place of the old text. */
-    void set_text(std::string_view text) noexcept override;
+    /**
+     * @brief Borrows the new text without copying.
+     * @return Always true.
+     */
+    bool set_text(std::string_view text) noexcept override;
     /** @brief Leaves the fixed bitmap font unchanged.
      * @return Unsupported for a bitmap font.
      */

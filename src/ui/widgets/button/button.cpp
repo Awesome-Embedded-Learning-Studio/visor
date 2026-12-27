@@ -10,10 +10,10 @@
 #include "visor/bindings/events/modifiers.hpp"
 #include "visor/canvas/color.hpp"
 #include "visor/draw/mono_font.hpp"
-#include "visor/ui/control_style.hpp"
-#include "visor/ui/painter.hpp"
-#include "visor/ui/text.hpp"
-#include "visor/ui/theme.hpp"
+#include "visor/ui/font/text.hpp"
+#include "visor/ui/painter/painter.hpp"
+#include "visor/ui/style/control_style.hpp"
+#include "visor/ui/style/theme.hpp"
 
 namespace visor::ui {
 
@@ -22,12 +22,15 @@ void Button::set_on_activate(ActivateHandler handler, void* context) noexcept {
     activate_context_ = context;
 }
 
-void Button::set_label(std::string_view text, const draw::MonoFont& font) noexcept {
-    if (label_ == text && font_ == &font) {
+void Button::set_label(std::string_view text, const draw::MonoFont& font, int scale) noexcept {
+    const int factor = draw::TextLayout::clamped(scale);
+    if (label_ == text && font_ == &font && scale_ == factor) {
+        label_ = text;
         return;
     }
     label_ = text;
     font_ = &font;
+    scale_ = factor;
     invalidate(bounds());
 }
 
@@ -47,6 +50,13 @@ void Button::on_pointer_down([[maybe_unused]] base::PointI at,
                              [[maybe_unused]] host::Modifiers modifiers) noexcept {
     pointer_pressed_ = true;
     invalidate(bounds());
+}
+
+void Button::on_pointer_cancel() noexcept {
+    if (pointer_pressed_) {
+        pointer_pressed_ = false;
+        invalidate(bounds());
+    }
 }
 
 void Button::on_pointer_up(base::PointI at) noexcept {
@@ -103,10 +113,10 @@ void Button::on_draw(const Painter& painter) const noexcept {
         painter.fill_rounded(base::inset(bounds(), 1), face, inset_corners(corners));
     }
     if (font_ != nullptr) {
-        const base::SizeI size = draw::measure_text(*font_, label_, 1);
+        const base::SizeI size = draw::measure_text(*font_, label_, scale_);
         const base::PointI at{bounds().pos.x + ((bounds().size.w - size.w) / 2),
                               bounds().pos.y + ((bounds().size.h - size.h) / 2)};
-        draw_text_clipped(painter, base::inset(bounds(), 2), at, *font_, label_, text, 1);
+        draw_text_clipped(painter, base::inset(bounds(), 2), at, *font_, label_, text, scale_);
     }
 }
 

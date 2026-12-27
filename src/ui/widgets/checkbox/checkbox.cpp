@@ -10,8 +10,8 @@
 #include "visor/bindings/events/key_words.hpp"
 #include "visor/bindings/events/modifiers.hpp"
 #include "visor/canvas/color.hpp"
-#include "visor/ui/painter.hpp"
-#include "visor/ui/theme.hpp"
+#include "visor/ui/painter/painter.hpp"
+#include "visor/ui/style/theme.hpp"
 
 namespace visor::ui {
 
@@ -49,9 +49,7 @@ void Checkbox::on_draw(const Painter& painter) const noexcept {
     const auto frame = canvas::ColorRole::Border;
     const auto ground = canvas::ColorRole::Background;
     const base::RectI box = base::inset(bounds(), 2);
-    painter.fill_rounded(
-        box, frame,
-        CornerRadius{.top_left = 1, .top_right = 1, .bottom_right = 1, .bottom_left = 1});
+    painter.fill_rounded(box, frame, uniform_corners(1));
     painter.fill(base::inset(box, 1), checked_ ? canvas::ColorRole::Accent : ground);
     if (!checked_ || box.size.w < 3 || box.size.h < 3) {
         return;

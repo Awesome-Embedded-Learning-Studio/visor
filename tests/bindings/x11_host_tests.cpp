@@ -15,8 +15,10 @@
 #include "visor/draw/pen.hpp"
 
 #include <X11/X.h>
+#include <X11/XKBlib.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
+#include <X11/keysym.h>
 
 #include <fcntl.h>
 #include <signal.h> // NOLINT(modernize-deprecated-headers): POSIX kill lives here, not in <csignal>
@@ -125,6 +127,48 @@ void put_back_word(Display* host_display, const XEvent& word) {
     XPutBackEvent(host_display, &copy);
 }
 
+void check_keyboard(visor::host::x11::X11WindowHost& host) {
+    // A held Enter must not acquire synthetic releases on XKB servers.
+    Bool supported = False;
+    const Bool detectable = XkbGetDetectableAutoRepeat(host.display(), &supported);
+    if (supported != False) {
+        VISOR_CHECK(detectable != False);
+    }
+
+    // Keycode 24 is 'q' on the default keymap. Check the printable path too.
+    XEvent word{};
+    word.type = KeyPress;
+    word.xkey.window = host.window();
+    word.xkey.keycode = 24;
+    visor::host::Event event;
+    put_back_word(host.display(), word);
+    VISOR_CHECK(visor::host::poll(host.table(), event));
+    if (const auto* down = std::get_if<visor::host::KeyDown>(&event)) {
+        VISOR_CHECK_EQ(down->code, 0x71U);
+    } else {
+        VISOR_CHECK(false && "expected a KeyDown");
+    }
+
+    // Escape belongs to the application, not the window manager's close path.
+    word.xkey.keycode = XKeysymToKeycode(host.display(), XK_Escape);
+    put_back_word(host.display(), word);
+    VISOR_CHECK(visor::host::poll(host.table(), event));
+    if (const auto* down = std::get_if<visor::host::KeyDown>(&event)) {
+        VISOR_CHECK_EQ(down->code, visor::host::kKeyEscape);
+    } else {
+        VISOR_CHECK(false && "expected an Escape press");
+    }
+    word.type = KeyRelease;
+    put_back_word(host.display(), word);
+    VISOR_CHECK(visor::host::poll(host.table(), event));
+    if (const auto* up = std::get_if<visor::host::KeyUp>(&event)) {
+        VISOR_CHECK_EQ(up->code, visor::host::kKeyEscape);
+    } else {
+        VISOR_CHECK(false && "expected an Escape release");
+    }
+    VISOR_CHECK(!host.close_requested());
+}
+
 } // namespace
 
 void run_x11_host_tests() {
@@ -175,7 +219,9 @@ void run_x11_host_tests() {
         VISOR_CHECK(visor::host::submit_frame(host->table(), frame));
         visor::host::Event event;
         VISOR_CHECK(!visor::host::poll(host->table(), event)); // the drain rides the poll
-        XSync(screen.display(), False);
+        // XSync only orders requests on its own connection. Wait for the
+        // writer before reading from the independent observer connection.
+        XSync(host->display(), False);
         compare_readback(screen.display(), host->window(), frame);
         VISOR_CHECK_EQ(host->flush_count(), 1);
     }
@@ -196,7 +242,7 @@ void run_x11_host_tests() {
         VISOR_CHECK(visor::host::submit_frame(host->table(), frame));
         visor::host::Event event;
         VISOR_CHECK(!visor::host::poll(host->table(), event));
-        XSync(screen.display(), False);
+        XSync(host->display(), False);
 
         const visor::base::RectI region{.pos = PointI{5, 20}, .size = {.w = 33, .h = 24}};
         const visor::draw::Pen off_pen{frame, false};
@@ -209,7 +255,7 @@ void run_x11_host_tests() {
         VISOR_CHECK(
             visor::host::submit_region(host->table(), region, region_pixels, Frame::kStrideBytes));
         VISOR_CHECK(!visor::host::poll(host->table(), event));
-        XSync(screen.display(), False);
+        XSync(host->display(), False);
         compare_readback(screen.display(), host->window(), frame); // the hole and the rest
         VISOR_CHECK_EQ(host->flush_count(), 2);
     }
@@ -231,7 +277,7 @@ void run_x11_host_tests() {
         visor::host::Event event;
         VISOR_CHECK(visor::host::submit_frame(host->table(), frame));
         VISOR_CHECK(!visor::host::poll(host->table(), event));
-        XSync(screen.display(), False);
+        XSync(host->display(), False);
 
         const visor::base::RectI region{.pos = PointI{16, 8}, .size = {.w = 33, .h = 20}};
         const visor::draw::Pen off_pen{frame, false};
@@ -242,7 +288,7 @@ void run_x11_host_tests() {
         VISOR_CHECK(
             visor::host::submit_region(host->table(), region, region_pixels, Frame::kStrideBytes));
         VISOR_CHECK(!visor::host::poll(host->table(), event));
-        XSync(screen.display(), False);
+        XSync(host->display(), False);
         compare_readback(screen.display(), host->window(), frame);
         VISOR_CHECK_EQ(host->flush_count(), 2);
     }
@@ -275,7 +321,7 @@ void run_x11_host_tests() {
         visor::host::Event event;
         VISOR_CHECK(!visor::host::poll(host->table(), event));
         VISOR_CHECK_EQ(host->pending_submissions(), 0);
-        XSync(screen.display(), False);
+        XSync(host->display(), False);
         compare_readback(screen.display(), host->window(), frame);
     }
 
@@ -297,7 +343,7 @@ void run_x11_host_tests() {
         VISOR_CHECK(visor::host::submit_frame(host->table(), frame));
         visor::host::Event event;
         VISOR_CHECK(!visor::host::poll(host->table(), event));
-        XSync(screen.display(), False);
+        XSync(host->display(), False);
 
         const auto read_word = [&](int x, int y) -> std::uint32_t {
             XImage* shot =
@@ -324,7 +370,7 @@ void run_x11_host_tests() {
         frame.fill(visor::canvas::Rgb565Traits::from_ink(visor::canvas::Ink::from_rgb(0xff0000)));
         VISOR_CHECK(visor::host::submit_frame(host->table(), frame));
         VISOR_CHECK(!visor::host::poll(host->table(), event));
-        XSync(screen.display(), False);
+        XSync(host->display(), False);
         XImage* red_shot =
             XGetImage(screen.display(), host->window(), 0, 0, 1, 1, AllPlanes, ZPixmap);
         VISOR_CHECK(red_shot != nullptr);
@@ -395,18 +441,7 @@ void run_x11_host_tests() {
             VISOR_CHECK(false && "expected a PointerMove");
         }
 
-        // keycode 24 is 'q' on the default keymap: a real keysym round trip
-        // through XLookupString and the B20 table.
-        word.type = KeyPress;
-        word.xkey.window = host->window();
-        word.xkey.keycode = 24;
-        put_back_word(host->display(), word);
-        VISOR_CHECK(visor::host::poll(table, event));
-        if (const auto* down = std::get_if<visor::host::KeyDown>(&event)) {
-            VISOR_CHECK_EQ(down->code, 0x71U); // 'q' as a code point
-        } else {
-            VISOR_CHECK(false && "expected a KeyDown");
-        }
+        check_keyboard(*host);
     }
 
     // The close word: the window manager's goodbye reads as close_requested,
@@ -446,7 +481,7 @@ void run_x11_host_tests() {
         VISOR_CHECK(visor::host::submit_frame(host->table(), frame));
         visor::host::Event event;
         VISOR_CHECK(!visor::host::poll(host->table(), event)); // the frame takes the screen
-        XSync(screen.display(), False);
+        XSync(host->display(), False);
 
         XClearWindow(screen.display(), host->window());
         XSync(screen.display(), False);
@@ -464,7 +499,7 @@ void run_x11_host_tests() {
         word.xexpose.count = 0;
         put_back_word(host->display(), word);
         VISOR_CHECK(!visor::host::poll(host->table(), event)); // no core word
-        XSync(screen.display(), False);
+        XSync(host->display(), False);
         compare_readback(screen.display(), host->window(), frame); // the shadow answered
     }
 
@@ -485,7 +520,7 @@ void run_x11_host_tests() {
         VISOR_CHECK(visor::host::submit_frame(host->table(), frame));
         visor::host::Event event;
         VISOR_CHECK(!visor::host::poll(host->table(), event));
-        XSync(screen.display(), False);
+        XSync(host->display(), False);
         XClearWindow(screen.display(), host->window());
         XSync(screen.display(), False);
 
@@ -499,7 +534,7 @@ void run_x11_host_tests() {
         word.xexpose.count = 0;
         put_back_word(host->display(), word);
         VISOR_CHECK(!visor::host::poll(host->table(), event));
-        XSync(screen.display(), False);
+        XSync(host->display(), False);
         compare_readback(screen.display(), host->window(), frame); // intact, no crash
     }
 
@@ -520,7 +555,7 @@ void run_x11_host_tests() {
         VISOR_CHECK(visor::host::submit_frame(host->table(), frame));
         visor::host::Event event;
         VISOR_CHECK(!visor::host::poll(host->table(), event));
-        XSync(screen.display(), False);
+        XSync(host->display(), False);
         compare_readback(screen.display(), host->window(), frame, 3); // 384x192 of blocks
         VISOR_CHECK_EQ(host->flush_count(), 1);
     }

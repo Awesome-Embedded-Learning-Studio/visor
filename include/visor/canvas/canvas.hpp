@@ -5,15 +5,16 @@
 
 #pragma once
 #include "visor/base/geometry/point.hpp"
+#include "visor/base/geometry/rect.hpp"
 #include "visor/base/geometry/size.hpp"
 #include "visor/canvas/color.hpp"
 #include "visor/canvas/pixel_traits.hpp"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <utility>
 
 namespace visor::canvas {
 
@@ -78,15 +79,11 @@ class Canvas {
      * @return False for a coordinate outside the canvas, true once stored.
      */
     [[nodiscard]] constexpr bool set(base::PointI p, Pixel value) noexcept {
-        if (p.x < 0 || p.y < 0) {
+        if (!canvas_bounds().contains(p)) {
             return false;
         }
-        const auto x = static_cast<std::size_t>(p.x);
-        const auto y = static_cast<std::size_t>(p.y);
-        if (x >= kWidth || y >= kHeight) {
-            return false;
-        }
-        Format::store(bits_.data() + (y * kStrideBytes), x, value);
+        Format::store(bits_.data() + (static_cast<std::size_t>(p.y) * kStrideBytes),
+                      static_cast<std::size_t>(p.x), value);
         return true;
     }
 
@@ -95,15 +92,11 @@ class Canvas {
      * @return The stored pixel, or the format's zero for an out-of-bounds read.
      */
     [[nodiscard]] constexpr Pixel get(base::PointI p) const noexcept {
-        if (p.x < 0 || p.y < 0) {
+        if (!canvas_bounds().contains(p)) {
             return Pixel{};
         }
-        const auto x = static_cast<std::size_t>(p.x);
-        const auto y = static_cast<std::size_t>(p.y);
-        if (x >= kWidth || y >= kHeight) {
-            return Pixel{};
-        }
-        return Format::load(bits_.data() + (y * kStrideBytes), x);
+        return Format::load(bits_.data() + (static_cast<std::size_t>(p.y) * kStrideBytes),
+                            static_cast<std::size_t>(p.x));
     }
 
     /**
@@ -118,6 +111,15 @@ class Canvas {
     [[nodiscard]] constexpr std::span<std::uint8_t> pixels() noexcept { return bits_; }
 
   private:
+    /**
+     * @brief The full canvas area on the integer coordinate grid, the one
+     * rectangle every bounds check reads.
+     * @return The half-open canvas rectangle from the origin.
+     */
+    [[nodiscard]] static constexpr base::RectI canvas_bounds() noexcept {
+        return {.pos = {}, .size = {.w = static_cast<int>(kWidth), .h = static_cast<int>(kHeight)}};
+    }
+
     std::array<std::uint8_t, kStrideBytes * kHeight> bits_{};
 };
 

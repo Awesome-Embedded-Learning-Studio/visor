@@ -6,12 +6,12 @@
 
 #pragma once
 
-#include <memory>
 #include <string_view>
 #include <variant>
 
 #include "visor/base/geometry/point.hpp"
 #include "visor/base/geometry/size.hpp"
+#include "visor/base/memory/host_ptr.hpp"
 #include "visor/canvas/color.hpp"
 #include "visor/draw/mono_font.hpp"
 #include "visor/ui/font/font.hpp"
@@ -66,11 +66,15 @@ class Label : public Widget {
      */
     bool set_device_scale(double scale) noexcept;
 
+    /** @return False if the initial text or its storage could not be acquired. */
+    [[nodiscard]] bool valid() const noexcept;
+
     /**
      * @brief Re-measures and resizes at the same origin. An unchanged text
      * reports nothing, matching set_visible's stance on no-op calls.
+     * @return False on storage failure. The old text and bounds are unchanged.
      */
-    void set_text(std::string_view text) noexcept;
+    bool set_text(std::string_view text) noexcept;
 
     /**
      * @brief The text the label shows.
@@ -90,8 +94,8 @@ class Label : public Widget {
     bool apply_text_update(detail::TextUpdate update) noexcept;
 
     // The selected implementation stays in place for the widget's lifetime.
-    std::variant<detail::BitmapText, std::unique_ptr<detail::TextContent>> storage_;
-    detail::TextContent& content_;
+    std::variant<detail::BitmapText, base::HostPtr<detail::DatabaseText>> storage_;
+    detail::TextContent* content_;
 };
 
 } // namespace visor::ui

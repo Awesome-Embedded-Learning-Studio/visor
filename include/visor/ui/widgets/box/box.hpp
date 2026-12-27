@@ -6,8 +6,6 @@
 
 #pragma once
 
-#include <cstdint>
-
 #include "visor/ui/widgets/widget.hpp"
 
 namespace visor::ui {

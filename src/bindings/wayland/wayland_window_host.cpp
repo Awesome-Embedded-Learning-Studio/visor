@@ -1,5 +1,7 @@
 #include "visor/bindings/wayland/wayland_window_host.hpp"
 
+#include "../host_clock.hpp"
+#include "../region_copy.hpp"
 #include "visor/base/bit_ops/bitmask.hpp"
 #include "visor/base/geometry/rect.hpp"
 #include "visor/base/geometry/size.hpp"
@@ -8,6 +10,7 @@
 #include "visor/bindings/host.hpp"
 #include "visor/bindings/wayland/event_wire.hpp"
 #include "visor/bindings/wayland/key_repeat.hpp"
+#include "visor/canvas/color.hpp"
 #include "visor/canvas/pixel_convert.hpp"
 #include "visor/canvas/pixel_traits.hpp"
 
@@ -34,13 +37,6 @@
 namespace visor::host::wayland {
 namespace {
 
-// The panel is dark, the ink is lit: white words on black, the X11 host's own
-// ink pair said in XRGB8888. The X byte is padding no compositor reads, so
-// both dark words display the same black; the pair keeps the byte image
-// honest for judgments that read the buffer back.
-constexpr std::uint32_t kXrgbLit = 0xffff'ffff;
-constexpr std::uint32_t kXrgbDark = 0xff00'0000;
-
 // The versions the host binds, each capped at what the compositor advertised.
 // The seat wants 5 for the pointer's frame and axis_discrete words; the rest
 // speak everything they need at 1. A compositor older than seat 5 still runs
@@ -64,7 +60,7 @@ constexpr auto kConfigureBudget = std::chrono::milliseconds(1000);
 constexpr timespec kWaitSlice{.tv_sec = 0, .tv_nsec = 10'000'000};
 
 [[nodiscard]] std::uint32_t bind_version(std::uint32_t advertised, std::uint32_t wanted) noexcept {
-    return advertised < wanted ? advertised : wanted;
+    return std::min(advertised, wanted);
 }
 
 [[nodiscard]] std::uint64_t monotonic_us() noexcept {
@@ -753,11 +749,7 @@ void WaylandWindowHost::handle_flush(const FlushRegion& region) noexcept {
         ++rejected_count_; // no writing into a dead socket
         return;
     }
-    const bool inside = region.format == format_ && region.pixels != nullptr &&
-                        !region.rect.is_empty() && region.rect.pos.x >= 0 &&
-                        region.rect.pos.y >= 0 &&
-                        region.rect.pos.x + region.rect.size.w <= width_ &&
-                        region.rect.pos.y + region.rect.size.h <= height_;
+    const bool inside = detail::flush_region_acceptable(region, format_, width_, height_);
     if (!inside) {
         ++rejected_count_;
         return;
@@ -777,46 +769,10 @@ void WaylandWindowHost::handle_flush(const FlushRegion& region) noexcept {
 void WaylandWindowHost::paint_shadow(const FlushRegion& region) noexcept {
     const std::size_t dst_stride = row_bytes(format_, static_cast<std::size_t>(width_));
     if (format_ != PixelFormat::Mono1) {
-        // A color region is whole bytes per pixel, so the shadow takes a row copy.
-        const std::size_t pixel_bytes = format_ == PixelFormat::RGB565 ? 2U : 4U;
-        const std::size_t row_width = static_cast<std::size_t>(region.rect.size.w) * pixel_bytes;
-        const std::size_t dst_column = static_cast<std::size_t>(region.rect.pos.x) * pixel_bytes;
-        for (int row = 0; row < region.rect.size.h; ++row) {
-            const std::uint8_t* src_row =
-                region.pixels + (static_cast<std::size_t>(row) * region.stride_bytes);
-            std::uint8_t* dst_row =
-                shadow_.data() +
-                ((static_cast<std::size_t>(region.rect.pos.y) + static_cast<std::size_t>(row)) *
-                 dst_stride) +
-                dst_column;
-            std::copy(src_row, src_row + row_width, dst_row);
-        }
+        detail::copy_color_rows(shadow_.data(), dst_stride, region);
         return;
     }
-    // Pixel-by-pixel, MSB-first, the canvas's own packing. The per-byte fast
-    // path lives in the offscreen host; a second shopper is when it moves out.
-    // pixels already points at the region's leading byte (the FlushRegion
-    // contract), so the row walk starts there; the column index subtracts the
-    // region's own leading byte to name the source byte for a global x.
-    const std::size_t first_src_byte = static_cast<std::size_t>(region.rect.pos.x) / 8;
-    for (int row = 0; row < region.rect.size.h; ++row) {
-        const std::uint8_t* src =
-            region.pixels + (static_cast<std::size_t>(row) * region.stride_bytes);
-        std::uint8_t* dst =
-            shadow_.data() + (static_cast<std::size_t>(region.rect.pos.y + row) * dst_stride);
-        for (int col = 0; col < region.rect.size.w; ++col) {
-            const std::size_t x =
-                static_cast<std::size_t>(region.rect.pos.x) + static_cast<std::size_t>(col);
-            const unsigned mask =
-                base::bit::mask_bit<std::uint8_t>(canvas::pixel_bit_position(x)).raw;
-            std::uint8_t& byte = dst[x / 8];
-            if ((src[(x / 8) - first_src_byte] & mask) != 0) {
-                byte = static_cast<std::uint8_t>(byte | mask);
-            } else {
-                byte = static_cast<std::uint8_t>(byte & ~mask);
-            }
-        }
-    }
+    detail::copy_mono_pixels(shadow_.data(), dst_stride, region);
 }
 
 bool WaylandWindowHost::put_region(base::RectI area) noexcept {
@@ -901,18 +857,23 @@ bool WaylandWindowHost::put_region(base::RectI area) noexcept {
 
 std::uint32_t WaylandWindowHost::canvas_pixel_word(const std::uint8_t* row,
                                                    std::size_t x) const noexcept {
+    // The panel is dark, the ink is lit: the canvas Ink vocabulary's own two
+    // ends. The X byte is padding no compositor reads, so the opaque black
+    // word displays the same as a zero word and keeps the byte image honest
+    // for judgments that read the buffer back.
     switch (format_) {
         case PixelFormat::Mono1: {
-            const unsigned mask =
-                base::bit::mask_bit<std::uint8_t>(canvas::pixel_bit_position(x)).raw;
-            return (row[x / 8] & mask) != 0 ? kXrgbLit : kXrgbDark;
+            const base::bit::BitMask<std::uint8_t> word{row[x / 8]};
+            return word.has(base::bit::mask_bit<std::uint8_t>(canvas::pixel_bit_position(x)))
+                       ? canvas::Ink::white().argb
+                       : canvas::Ink::black().argb;
         }
         case PixelFormat::RGB565:
             return canvas::rgb565_to_xrgb8888(canvas::Rgb565Traits::load(row, x));
         case PixelFormat::XRGB8888:
             return canvas::Xrgb8888Traits::load(row, x);
     }
-    return kXrgbDark;
+    return canvas::Ink::black().argb;
 }
 
 bool WaylandWindowHost::poll_one(Event& out) noexcept {
@@ -959,9 +920,7 @@ std::uint64_t WaylandWindowHost::clock_thunk(void* /*context*/) noexcept {
     // Milliseconds on a steady clock since the first call: the epoch is the
     // host's own business, durations read by unsigned subtraction.
     static const std::chrono::steady_clock::time_point epoch = std::chrono::steady_clock::now();
-    const auto now = std::chrono::steady_clock::now();
-    return static_cast<std::uint64_t>(
-        std::chrono::duration_cast<std::chrono::milliseconds>(now - epoch).count());
+    return detail::steady_millis_since(epoch);
 }
 
 } // namespace visor::host::wayland

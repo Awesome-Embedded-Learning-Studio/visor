@@ -13,10 +13,10 @@
 #include "visor/bindings/events/modifiers.hpp"
 #include "visor/canvas/color.hpp"
 #include "visor/draw/mono_font.hpp"
-#include "visor/ui/control_style.hpp"
-#include "visor/ui/painter.hpp"
-#include "visor/ui/text.hpp"
-#include "visor/ui/theme.hpp"
+#include "visor/ui/font/text.hpp"
+#include "visor/ui/painter/painter.hpp"
+#include "visor/ui/style/control_style.hpp"
+#include "visor/ui/style/theme.hpp"
 #include "visor/ui/widgets/widget.hpp"
 
 namespace visor::ui {
@@ -115,13 +115,11 @@ void RadioGroup::on_draw(const Painter& painter) const noexcept {
             .size = {.w = 7, .h = 7},
         };
         // Rounded concentric silhouettes leave a clear gap around the selected dot.
-        paint_outline(
-            painter, ring, canvas::ColorRole::Border, canvas::ColorRole::Background,
-            CornerRadius{.top_left = 3, .top_right = 3, .bottom_right = 3, .bottom_left = 3});
+        paint_outline(painter, ring, canvas::ColorRole::Border, canvas::ColorRole::Background,
+                      uniform_corners(3));
         if (std::cmp_equal(i, selected_)) {
-            painter.fill_rounded(
-                base::inset(ring, 2), canvas::ColorRole::Accent,
-                CornerRadius{.top_left = 1, .top_right = 1, .bottom_right = 1, .bottom_left = 1});
+            painter.fill_rounded(base::inset(ring, 2), canvas::ColorRole::Accent,
+                                 uniform_corners(1));
         }
         const base::PointI label_pos{
             ring.pos.x + 11, y + ((row_height() - static_cast<int>(font_->line_height)) / 2)};
